@@ -44,7 +44,7 @@ does not.
 | `aleth/cli.py` | The command-line protocol | Allowed to be wrong. |
 | `examples/*.ax` | Small programs; several are deliberately unfinished | Each has an expected state in `ci.sh`. |
 | `tests/` | The suite | Add a test with every change. |
-| `docs/` | `workflow.md` (how scientists and agents work together) and the infographics | Keep in step with the code. |
+| `docs/` | `workflow.md` (how scientists and agents work together) and the infographics | Keep in step with the code. The `*.svg` files are the sources; `README.md` embeds the `*.png` renders of them (GitHub does not proxy SVG on a private repository). After editing an SVG, re-render its PNG, for example with the Brave app headless: `"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --window-size=W,H --screenshot=docs/f.png file:///…/docs/f.svg` (W,H from the svg tag; nothing may be installed to do this). |
 | `README.md` | The language, the guarantees, the limits | Same. |
 
 ## The trust boundary is the design
