@@ -31,7 +31,7 @@
   <text class="s" x="50" y="122">… and what it takes for granted</text>
 
   <!-- agent: signature first -->
-  <rect x="300" y="56" width="320" height="78" rx="10" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5"/>
+  <rect x="300" y="56" width="340" height="78" rx="10" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5"/>
   <text class="t" x="314" y="80">writes the signature, then the body</text>
   <text class="m" fill="#9a3412" x="314" y="102">attend T D q k v ≔ … mscale ?scale …</text>
   <text class="s" x="314" y="122">shapes as types · conditions as refinements · holes for the rest</text>
@@ -45,7 +45,7 @@
   <text class="s" x="674" y="140">counterexample</text>
   <text class="s" x="674" y="158">walkthrough: the numbers</text>
   <text class="s" x="674" y="178">goal: what is known at a hole</text>
-  <line x1="620" y1="95" x2="656" y2="95" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+  <line x1="640" y1="95" x2="656" y2="95" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
 
   <!-- the one question -->
   <rect x="300" y="200" width="320" height="60" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>

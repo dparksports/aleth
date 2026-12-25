@@ -20,9 +20,11 @@ involved.
   no Homebrew, no network.
 * Current version: **2026.12.25-2** (date versioning). Licensed under [Apache-2.0](LICENSE).
 
-<p align="center">
-  <img src="docs/notation.svg" alt="Aleth notation at a glance" width="860">
-</p>
+<div align="center">
+
+![Aleth notation at a glance](docs/notation.png)
+
+</div>
 
 The name is a placeholder. Rename it freely.
 
@@ -37,9 +39,11 @@ Aleth makes them the type system. Conditions live in signatures and guards; a ke
 for *every* input, not a test batch; what it cannot prove it reports precisely, with the failing
 arithmetic and a concrete input:
 
-<p align="center">
-  <img src="docs/conditions.svg" alt="What an Aleth report looks like" width="860">
-</p>
+<div align="center">
+
+![What an Aleth report looks like](docs/conditions.png)
+
+</div>
 
 Because the language is small and the reports are JSON, an LLM agent can drive the whole loop:
 draft from the paper, apply repairs, fill holes, stop at `done`. That is the intended use.
@@ -51,9 +55,11 @@ owns the draft and asks precise questions; the kernel owns the verdict. An agent
 repository reads [AGENTS.md](AGENTS.md) and works through the `paper-to-program` skill. The full
 workflow is in [docs/workflow.md](docs/workflow.md).
 
-<p align="center">
-  <img src="docs/paper-to-program.svg" alt="From a paper to a program: the scientist, the agent and the checker" width="860">
-</p>
+<div align="center">
+
+![From a paper to a program: the scientist, the agent and the checker](docs/paper-to-program.png)
+
+</div>
 
 Each diagnostic asks one question: *does the paper make this condition true?* If yes, the agent
 puts it in the program (a refinement, a guard); if the program is wrong, it fixes the program; if
@@ -138,9 +144,11 @@ python3 -m unittest discover -s tests    # the test suite (135 tests)
 
 `python3 -m aleth …` works too, from this directory.
 
-<p align="center">
-  <img src="docs/agent-loop.svg" alt="The agent loop: check, repair, fill, done, run" width="860">
-</p>
+<div align="center">
+
+![The agent loop: check, repair, fill, done, run](docs/agent-loop.png)
+
+</div>
 
 ## Notation
 
@@ -249,9 +257,11 @@ Eight commands, one JSON document each:
 | `emit FILE [--lang python\|torch] [--output PATH]` | Code for a program that says `done` |
 | `fmt FILE [--check]` | Rewrite operator spellings to the canonical symbols |
 
-<p align="center">
-  <img src="docs/trust-boundary.svg" alt="Trust boundary: the kernel decides, everything else proposes" width="860">
-</p>
+<div align="center">
+
+![Trust boundary: the kernel decides, everything else proposes](docs/trust-boundary.png)
+
+</div>
 
 Four rules make this safe to let an agent drive:
 
