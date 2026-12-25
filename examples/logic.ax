@@ -1,0 +1,7 @@
+-- Boolean conditions are decided by the same procedure as integer ones.
+converse : (p : 𝔹 | p) → (q : 𝔹 | p → q) → {z : 𝔹 | z}
+converse p q ≔ q
+
+-- The converse does not follow. The checker names the input that breaks it: p = ⊥, q = ⊤.
+wrong : (p : 𝔹) → (q : 𝔹 | p → q) → {z : 𝔹 | z}
+wrong p q ≔ p

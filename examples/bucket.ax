@@ -1,0 +1,5 @@
+-- Two of the three cases are written. The checker names an input that no clause takes
+-- and offers to add a final clause for the remaining inputs.
+bucket : ℤ → 𝕊
+bucket n | n < 0 ≔ "negative"
+bucket n | n > 100 ≔ "large"

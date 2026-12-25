@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="380" viewBox="0 0 920 380" role="img" aria-label="Aleth trust boundary: the kernel decides, everything else proposes">
+  <defs>
+    <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6366f1"/>
+    </marker>
+  </defs>
+  <style>
+    .t  { font: 600 15px Helvetica, Arial, sans-serif; fill: #0f172a; }
+    .s  { font: 12px Helvetica, Arial, sans-serif; fill: #475569; }
+    .m  { font: 600 13px Menlo, Consolas, monospace; }
+    .k  { font: 600 13px Menlo, Consolas, monospace; fill: #312e81; }
+    .p  { font: 600 13px Menlo, Consolas, monospace; fill: #9a3412; }
+  </style>
+
+  <rect x="1" y="1" width="918" height="378" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+
+  <!-- kernel -->
+  <rect x="36" y="36" width="380" height="216" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text class="t" x="226" y="64" text-anchor="middle">trusted kernel — it decides</text>
+  <text class="k" x="60" y="100">syntax.py</text><text class="s" x="170" y="100">parse · canonical notation</text>
+  <text class="k" x="60" y="136">kernel.py</text><text class="s" x="170" y="136">conditions into obligations</text>
+  <text class="k" x="60" y="172">solve.py</text><text class="s" x="170" y="172">exact decision procedure</text>
+  <text class="s" x="60" y="216" >a wrong answer here would matter.</text>
+  <text class="s" x="60" y="234" >tested: brute-force cross-validation, 87 tests</text>
+
+  <!-- proposals -->
+  <rect x="504" y="36" width="380" height="216" rx="12" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="t" x="694" y="64" text-anchor="middle">proposals only — it never decides</text>
+  <text class="p" x="528" y="100">helpers.py</text><text class="s" x="650" y="100">fills · repairs · loop memory</text>
+  <text class="p" x="528" y="136">eval.py</text><text class="s" x="650" y="136">run, as a sanity check</text>
+  <text class="p" x="528" y="172">cli.py</text><text class="s" x="650" y="172">the JSON protocol for agents</text>
+  <text class="s" x="528" y="216">a bug here can be unhelpful,</text>
+  <text class="s" x="528" y="234">but nothing wrong gets written</text>
+
+  <!-- the gate -->
+  <line x1="504" y1="150" x2="424" y2="150" stroke="#6366f1" stroke-width="2" marker-end="url(#a2)"/>
+  <text class="m" fill="#3730a3" x="464" y="138" text-anchor="middle">the gate</text>
+  <text class="s" x="464" y="170" text-anchor="middle">every proposal is re-checked</text>
+  <text class="s" x="464" y="186" text-anchor="middle">by the kernel first</text>
+
+  <!-- output -->
+  <rect x="36" y="288" width="848" height="56" rx="12" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text class="m" fill="#065f46" x="460" y="312" text-anchor="middle">.ax file on disk</text>
+  <text class="s" x="460" y="332" text-anchor="middle">contains only what the kernel has accepted, and only after a whole-file re-check</text>
+</svg>

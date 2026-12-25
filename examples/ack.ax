@@ -1,0 +1,6 @@
+-- The Ackermann function: a lexicographic measure, and a result condition used at recursive call sites.
+ack : (m : ℤ | m ≥ 0) → (n : ℤ | n ≥ 0) → {z : ℤ | z ≥ 0}
+ack m n | m = 0 ≔ n + 1
+ack m n | m > 0 ∧ n = 0 ≔ ack (m − 1) 1
+ack m n | m > 0 ∧ n > 0 ≔ ack (m − 1) (ack m (n − 1))
+  decreasing m, n

@@ -1,0 +1,9 @@
+-- Recursion must terminate. `fact` names its decreasing parameter; for `down` the checker finds one by itself.
+fact : (n : ℤ | n ≥ 0) → ℤ
+fact n | n = 0 ≔ 1
+fact n | n > 0 ≔ n·fact (n − 1)
+  decreasing n
+
+down : ℤ → ℤ
+down n | n ≤ 0 ≔ 0
+down n | n > 0 ≔ down (n − 1)

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="400" viewBox="0 0 920 400" role="img" aria-label="Aleth notation at a glance">
+  <style>
+    .c  { font: 13px Menlo, Consolas, monospace; fill: #0f172a; }
+    .k  { font: 600 13px Menlo, Consolas, monospace; fill: #312e81; }
+    .a  { font: 12px Helvetica, Arial, sans-serif; fill: #475569; }
+    .at { font: 600 12px Helvetica, Arial, sans-serif; fill: #9a3412; }
+  </style>
+  <rect x="1" y="1" width="918" height="398" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+
+  <!-- code panel -->
+  <rect x="30" y="30" width="520" height="340" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="c" x="54" y="72"  >-- one clause per case; the first match wins</text>
+  <text class="k" x="54" y="100">sign : ℤ → ℤ</text>
+  <text class="c" x="54" y="126">sign n | n &lt; 0 ≔ −1</text>
+  <text class="c" x="54" y="152">sign n | n = 0 ≔ 0</text>
+  <text class="c" x="54" y="178">sign n | n &gt; 0 ≔ 1</text>
+  <text class="c" x="54" y="222">div : (x : ℤ) → (y : ℤ | y ≠ 0) → ℤ</text>
+  <text class="c" x="54" y="248">div x y ≔ x / y</text>
+  <text class="c" x="54" y="292">ratio : (a : ℤ) → (b : ℤ) → ℤ</text>
+  <text class="c" x="54" y="318">ratio a b ≔ div a b                -- E-COND: needs b ≠ 0,</text>
+  <text class="c" x="54" y="344">                                   -- counterexample a = 0, b = 0</text>
+
+  <!-- callouts -->
+  <line x1="338" y1="126" x2="600" y2="86"  stroke="#cbd5e1"/>
+  <text class="at" x="608" y="82">branch conditions</text>
+  <text class="a"  x="608" y="100">a guard after | chooses the clause;</text>
+  <text class="a"  x="608" y="116">coverage of every input is proved</text>
+
+  <line x1="386" y1="222" x2="600" y2="182" stroke="#cbd5e1"/>
+  <text class="at" x="608" y="178">conditions as types</text>
+  <text class="a"  x="608" y="196">(y : ℤ | y ≠ 0) is an integer that</text>
+  <text class="a"  x="608" y="212">must satisfy the condition</text>
+
+  <line x1="404" y1="318" x2="600" y2="278" stroke="#cbd5e1"/>
+  <text class="at" x="608" y="274">calculated, not guessed</text>
+  <text class="a"  x="608" y="292">the checker computes what is missing</text>
+  <text class="a"  x="608" y="308">and an input that breaks it</text>
+
+  <text class="at" x="608" y="352">holes</text>
+  <text class="a"  x="608" y="370">?h marks what is not written yet; its goal</text>
+</svg>

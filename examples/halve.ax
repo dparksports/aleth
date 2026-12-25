@@ -1,0 +1,9 @@
+-- Remainder and quotient by a constant stay decidable, so conditions about even numbers can be proved.
+even : ℤ → 𝔹
+even n ≔ n mod 2 = 0
+
+halve : (n : ℤ | n mod 2 = 0) → {z : ℤ | 2·z = n}
+halve n ≔ n / 2
+
+third : (n : ℤ | n mod 3 = 1) → {z : ℤ | 3·z = n − 1}
+third n ≔ n / 3

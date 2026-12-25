@@ -1,0 +1,6 @@
+-- The sign of an integer: one clause per case.
+-- The checker proves that the three guards cover every input, and that no clause is unreachable.
+sign : ℤ → ℤ
+sign n | n < 0 ≔ −1
+sign n | n = 0 ≔ 0
+sign n | n > 0 ≔ 1

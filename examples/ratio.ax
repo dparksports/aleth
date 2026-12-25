@@ -1,0 +1,8 @@
+-- Division accepts only a non-zero divisor, so `ratio` owes a condition on b.
+-- The checker reports the missing condition with an input that breaks it (b = 0)
+-- and offers a repair that turns it into an explicit branch.
+div : (x : ℤ) → (y : ℤ | y ≠ 0) → ℤ
+div x y ≔ x / y
+
+ratio : (a : ℤ) → (b : ℤ) → ℤ
+ratio a b ≔ div a b

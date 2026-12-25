@@ -1,0 +1,10 @@
+-- A program with holes. Each hole is a goal that carries everything known at its position,
+-- and `aleth calc` can compute the values.
+succ : (n : ℤ) → {z : ℤ | z = n + 1}
+succ n ≔ ?next
+
+pick : (a : ℤ) → (b : ℤ | a ≤ b) → {z : ℤ | a ≤ z ∧ z ≤ b}
+pick a b ≔ ?choice
+
+flag : (n : ℤ | n > 0) → {z : 𝔹 | z}
+flag n ≔ ?mark
