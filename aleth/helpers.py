@@ -17,13 +17,14 @@ import json
 import os
 from typing import Dict, List, Optional, Tuple
 
+from aleth import emit as Em
 from aleth import eval as E
 from aleth import kernel as K
 from aleth import solve as S
 from aleth import syntax as Sx
 
 
-ATOMS = (Sx.IntLit, Sx.BoolLit, Sx.StrLit, Sx.Var, Sx.Hole, Sx.Ann)
+ATOMS = (Sx.IntLit, Sx.RealLit, Sx.BoolLit, Sx.StrLit, Sx.Var, Sx.Hole, Sx.Ann, Sx.Index, Sx.VecLit)
 
 
 class Refused(Exception):
@@ -172,7 +173,7 @@ def candidates(goal: K.Goal, report: K.Report) -> List[str]:
     if base is Sx.INT:
         if isinstance(tau, Sx.TyRefine):                       # a condition that fixes the value, like z = n + 1
             z = Sx.fresh(tau.name, avoid | Sx.free_vars(tau.pred))
-            logic = K.Logic(report.consts, avoid, set(goal.ctx.types))
+            logic = K.Logic(report.consts, avoid, set(goal.ctx.types), goal.ctx.types, report.sigs)
             for c in K.conjuncts(Sx.subst(tau.pred, tau.name, K.named(z), avoid)):
                 if not (isinstance(c, Sx.Bin) and c.op == '='):
                     continue
@@ -188,6 +189,12 @@ def candidates(goal: K.Goal, report: K.Report) -> List[str]:
             if K.Checker.base(t) is Sx.INT:
                 add(name)
         for k in ('0', '1', '−1'):
+            add(k)
+    elif base is Sx.REAL:
+        for name, t in goal.ctx.types.items():
+            if K.base(t) is Sx.REAL:
+                add(name)
+        for k in ('0.0', '1.0'):
             add(k)
     elif base is Sx.BOOL:
         for k in ('⊤', '⊥'):
@@ -288,17 +295,28 @@ def remember(path: str, src_hash: str, state: str) -> Tuple[int, bool]:
 # ------------------------------------------------------------------ running
 
 
+def literal(e: Sx.Expr) -> object:
+    """The value of an argument written as a literal: an integer, a real, ⊤ ⊥, "text", or ⟨…⟩ of those."""
+    if isinstance(e, Sx.IntLit):
+        return e.n
+    if isinstance(e, Sx.RealLit):
+        return e.value
+    if isinstance(e, Sx.BoolLit):
+        return e.b
+    if isinstance(e, Sx.StrLit):
+        return e.s
+    if isinstance(e, Sx.Un) and e.op == '−' and isinstance(literal(e.expr), (int, float)):
+        return -literal(e.expr)
+    if isinstance(e, Sx.VecLit):
+        return [literal(x) for x in e.elems]
+    raise ValueError('not a literal')
+
+
 def parse_argument(text: str) -> object:
-    if text in ('⊤', 'true'):
-        return True
-    if text in ('⊥', 'false'):
-        return False
-    if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
-        return text[1:-1]
     try:
-        return int(text.replace('−', '-'))
-    except ValueError:
-        return text
+        return literal(Sx.parse_expr(text))
+    except (ValueError, Sx.ParseError, Sx.LexError):
+        return text                                         # a bare word is text, as before
 
 
 def run_file(path: str, name: str, args: List[str]) -> dict:
@@ -311,3 +329,29 @@ def run_file(path: str, name: str, args: List[str]) -> dict:
     # The JSON value carries the result; the `type` field says which Aleth type it has.
     return {'state': 'ran', 'file': path, 'hash': digest(src), 'function': name,
             'arguments': [parse_argument(a) for a in args], 'result': value, 'type': type_text}
+
+
+# ------------------------------------------------------------------ code generation
+
+
+def emit_file(path: str, lang: str, output: Optional[str]) -> dict:
+    """Python or PyTorch code for a program the kernel has accepted.  Anything else is refused, with
+    the report that says why: code is generated only from a program with no errors and no holes."""
+    src = read(path)
+    report = K.check_source(src)
+    out: dict = {'file': path, 'hash': digest(src), 'lang': lang}
+    if report.state != 'done':
+        out.update(report.to_dict(path, digest(src)))
+        out['emitted'] = False
+        out['message'] = 'nothing is emitted: a program is translated only once its report says `done`.'
+        return out
+    try:
+        code = Em.emit(report, lang, source=path)
+    except Em.EmitError as err:
+        raise Refused(err.code, err.message)
+    if output is None:
+        out.update({'state': 'emitted', 'emitted': True, 'code': code, 'lines': code.count('\n')})
+    else:
+        write(output, code)
+        out.update({'state': 'emitted', 'emitted': True, 'output': output, 'lines': code.count('\n')})
+    return out

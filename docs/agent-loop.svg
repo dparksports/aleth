@@ -60,7 +60,7 @@
 
   <!-- done: run -->
   <rect class="box" x="540" y="330" width="200" height="64" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
-  <text class="m" fill="#065f46" x="640" y="356" text-anchor="middle">aleth run</text>
+  <text class="m" fill="#065f46" x="640" y="356" text-anchor="middle">aleth run · aleth emit</text>
   <text class="s" x="640" y="376" text-anchor="middle">“All conditions are established. Stop editing.”</text>
 
   <!-- footer notes -->

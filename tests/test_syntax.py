@@ -153,7 +153,7 @@ class Errors(unittest.TestCase):
 
     def test_unexpected_character(self):
         with self.assertRaises(S.LexError):
-            S.parse_program('f ≔ 1 # 2\n')
+            S.parse_program('f ≔ 1 @ 2\n')
 
     def test_unterminated_text(self):
         with self.assertRaises(S.LexError):

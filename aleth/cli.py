@@ -7,6 +7,7 @@
     aleth repair FILE --code C --at L:C --with R --expect-hash H        apply an offered repair
     aleth run   FILE FUNCTION [ARG…]       run a program that has been proved safe
     aleth fmt   FILE [--check]             rewrite in canonical notation
+    aleth emit  FILE [--lang python|torch] [--output PATH]   code for a program that says `done`
 
 Every command prints one JSON document.  The exit status is that of the report it
 prints: 0 done, 3 holes remain, 2 errors.  It is 1 when nothing was reported because
@@ -17,7 +18,7 @@ import json
 import sys
 from typing import List, Optional
 
-from aleth import VERSION, helpers as H
+from aleth import VERSION, emit as Em, helpers as H
 from aleth import kernel as K
 from aleth import syntax as Sx
 
@@ -88,6 +89,12 @@ def cmd_run(args) -> int:
     return 0 if out['state'] == 'ran' else 1
 
 
+def cmd_emit(args) -> int:
+    out = H.emit_file(args.file, args.lang, args.output)
+    emit(out)
+    return 0 if out['state'] == 'emitted' else EXIT[out['state']]
+
+
 def cmd_fmt(args) -> int:
     src = H.read(args.file)
     try:
@@ -151,6 +158,12 @@ def build() -> argparse.ArgumentParser:
     p.add_argument('arguments', nargs='*', default=[])
     p.set_defaults(run=cmd_run)
 
+    p = sub.add_parser('emit', help='generate Python or PyTorch code for a program that has been proved')
+    p.add_argument('file')
+    p.add_argument('--lang', choices=list(Em.LANGS), default='python', help='the backend (default: python)')
+    p.add_argument('--output', help='write the code to this file instead of printing it in the report')
+    p.set_defaults(run=cmd_emit)
+
     p = sub.add_parser('fmt', help='rewrite a program in canonical notation')
     p.add_argument('file')
     p.add_argument('--check', action='store_true', help='report whether it is canonical, without writing')
@@ -167,6 +180,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return tool_error(refused.code, refused.message)
     except OSError as err:
         return tool_error('E-FILE', str(err))
+    except Exception as err:  # noqa: BLE001  a report, never a stack trace, for whatever else went wrong
+        return tool_error('E-INTERNAL', 'the tool failed on this command: %s: %s' % (type(err).__name__, err))
 
 
 if __name__ == '__main__':

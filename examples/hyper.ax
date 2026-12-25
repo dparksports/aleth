@@ -1,0 +1,11 @@
+-- Hyperparameters of a small transformer, with the condition a paper states in passing:
+-- the model width is split evenly across the heads.
+
+heads : {h : ℤ | h > 0}
+heads ≔ 6
+
+d_model : {d : ℤ | d > 0}
+d_model ≔ 384
+
+head_dim : {d : ℤ | d > 0 ∧ d·heads = d_model}
+head_dim ≔ d_model / heads

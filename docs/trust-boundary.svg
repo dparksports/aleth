@@ -21,14 +21,15 @@
   <text class="k" x="60" y="136">kernel.py</text><text class="s" x="170" y="136">conditions into obligations</text>
   <text class="k" x="60" y="172">solve.py</text><text class="s" x="170" y="172">exact decision procedure</text>
   <text class="s" x="60" y="216" >a wrong answer here would matter.</text>
-  <text class="s" x="60" y="234" >tested: brute-force cross-validation, 87 tests</text>
+  <text class="s" x="60" y="234" >tested: brute-force cross-validation, 135 tests, randomized sign checks</text>
 
   <!-- proposals -->
   <rect x="504" y="36" width="380" height="216" rx="12" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5"/>
   <text class="t" x="694" y="64" text-anchor="middle">proposals only — it never decides</text>
-  <text class="p" x="528" y="100">helpers.py</text><text class="s" x="650" y="100">fills · repairs · loop memory</text>
-  <text class="p" x="528" y="136">eval.py</text><text class="s" x="650" y="136">run, as a sanity check</text>
-  <text class="p" x="528" y="172">cli.py</text><text class="s" x="650" y="172">the JSON protocol for agents</text>
+  <text class="p" x="528" y="88">helpers.py</text><text class="s" x="650" y="88">fills · repairs · loop memory</text>
+  <text class="p" x="528" y="118">eval.py</text><text class="s" x="650" y="118">run, as a sanity check</text>
+  <text class="p" x="528" y="148">emit.py</text><text class="s" x="650" y="148">Python and PyTorch code</text>
+  <text class="p" x="528" y="178">cli.py</text><text class="s" x="650" y="178">the JSON protocol for agents</text>
   <text class="s" x="528" y="216">a bug here can be unhelpful,</text>
   <text class="s" x="528" y="234">but nothing wrong gets written</text>
 

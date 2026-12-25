@@ -1,0 +1,8 @@
+-- A sweep proposes a number of KV heads.  The paper says the width is split evenly across
+-- them; 384 is not a multiple of 7.  The report shows the arithmetic.
+
+d_model : ℤ
+d_model ≔ 384
+
+kv_heads : {k : ℤ | k > 0 ∧ d_model mod k = 0}
+kv_heads ≔ 7

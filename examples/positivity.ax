@@ -1,0 +1,11 @@
+-- Two results about real numbers that do not follow from what is known.
+
+-- `w·x > 0` needs both factors positive.  Nothing is known about `w` here, and the
+-- report names a `w` that breaks it.
+scale : (w : ℝ) → (x : ℝ | x > 0) → {y : ℝ | y > 0}
+scale w x ≔ w·x
+
+-- `log` is defined for positive numbers only.  Nothing is known about the scores, and the
+-- report points at an element (any element) that fails the condition.
+log_scores : (n : ℤ) → Vec n ℝ → Vec n ℝ
+log_scores n scores ≔ map log scores

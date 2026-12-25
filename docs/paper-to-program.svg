@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="470" viewBox="0 0 920 470" role="img" aria-label="From a paper to a program: the scientist, the agent and the checker">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <style>
+    .t  { font: 600 14px Helvetica, Arial, sans-serif; fill: #0f172a; }
+    .h  { font: 600 12px Helvetica, Arial, sans-serif; fill: #64748b; letter-spacing: 0.08em; }
+    .s  { font: 12px Helvetica, Arial, sans-serif; fill: #475569; }
+    .n  { font: 11px Helvetica, Arial, sans-serif; fill: #94a3b8; }
+    .m  { font: 12px Menlo, Consolas, monospace; }
+  </style>
+
+  <rect x="1" y="1" width="918" height="468" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+
+  <!-- three lanes -->
+  <text class="h" x="36"  y="34">SCIENTIST</text>
+  <text class="h" x="300" y="34">AGENT</text>
+  <text class="h" x="660" y="34">CHECKER</text>
+  <line x1="280" y1="46" x2="280" y2="386" stroke="#e2e8f0"/>
+  <line x1="640" y1="46" x2="640" y2="386" stroke="#e2e8f0"/>
+
+  <!-- scientist: the paper -->
+  <rect x="36" y="56" width="224" height="78" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text class="t" x="50" y="80">the paper</text>
+  <text class="m" fill="#312e81" x="50" y="102">softmax(QKᵀ / √d_k) V</text>
+  <text class="s" x="50" y="122">… and what it takes for granted</text>
+
+  <!-- agent: signature first -->
+  <rect x="300" y="56" width="320" height="78" rx="10" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="t" x="314" y="80">writes the signature, then the body</text>
+  <text class="m" fill="#9a3412" x="314" y="102">attend T D q k v ≔ … mscale ?scale …</text>
+  <text class="s" x="314" y="122">shapes as types · conditions as refinements · holes for the rest</text>
+  <line x1="260" y1="95" x2="296" y2="95" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- checker -->
+  <rect x="660" y="56" width="224" height="132" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text class="m" fill="#3730a3" x="674" y="80">aleth check</text>
+  <text class="s" x="674" y="102">errors · goals · done</text>
+  <text class="s" x="674" y="122">needed · known</text>
+  <text class="s" x="674" y="140">counterexample</text>
+  <text class="s" x="674" y="158">walkthrough: the numbers</text>
+  <text class="s" x="674" y="178">goal: what is known at a hole</text>
+  <line x1="620" y1="95" x2="656" y2="95" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- the one question -->
+  <rect x="300" y="200" width="320" height="60" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text class="t" x="460" y="224" text-anchor="middle">does the paper make this condition true?</text>
+  <text class="s" x="460" y="246" text-anchor="middle">yes → put it in the program · no → fix the program</text>
+  <path d="M 700 188 C 700 230 640 230 624 230" fill="none" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arrg)"/>
+
+  <!-- scientist: asked only when the paper is silent -->
+  <rect x="36" y="200" width="224" height="60" rx="10" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="t" x="50" y="224">silent in the paper?</text>
+  <text class="s" x="50" y="244">the agent asks, quoting what is needed</text>
+  <line x1="296" y1="230" x2="266" y2="230" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+
+  <!-- agent: proposes, the kernel re-checks -->
+  <rect x="300" y="276" width="150" height="58" rx="10" fill="#fff7ed" stroke="#f59e0b" stroke-width="1.5"/>
+  <text class="t" x="375" y="300" text-anchor="middle">fill · calc · repair</text>
+  <text class="s" x="375" y="320" text-anchor="middle">the agent proposes</text>
+  <line x1="450" y1="305" x2="468" y2="305" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+  <rect x="472" y="276" width="148" height="58" rx="10" fill="#eef2ff" stroke="#6366f1" stroke-width="1.5"/>
+  <text class="t" x="546" y="300" text-anchor="middle">kernel re-checks</text>
+  <text class="s" x="546" y="320" text-anchor="middle">the whole file</text>
+  <text class="n" x="393" y="352">accepted: written · wrong: refused, file untouched</text>
+  <path d="M 375 276 C 375 268 390 262 396 260" fill="none" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arrg)"/>
+
+  <!-- done -->
+  <rect x="660" y="208" width="224" height="126" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text class="m" fill="#065f46" x="674" y="232">done</text>
+  <text class="s" x="674" y="254">“All conditions are established.</text>
+  <text class="s" x="674" y="272">  Stop editing this file.”</text>
+  <text class="m" fill="#065f46" x="674" y="300">aleth run · aleth emit</text>
+  <text class="s" x="674" y="320">a known answer, then starter code</text>
+  <path d="M 620 305 C 640 305 636 272 656 262" fill="none" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#arrg)"/>
+
+  <!-- scientist reviews -->
+  <rect x="36" y="276" width="224" height="58" rx="10" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text class="t" x="50" y="300">reviews the result</text>
+  <text class="s" x="50" y="320">is it what the paper meant?</text>
+
+  <!-- footer -->
+  <line x1="36" y1="390" x2="884" y2="390" stroke="#e2e8f0"/>
+  <text class="s" x="36" y="414">⌁ done means: shapes fit, conditions are established, every input is covered — over the real numbers, each primitive's contract assumed</text>
+  <text class="s" x="36" y="434">⌁ done does not mean: faithful to the paper (the checker cannot read) · exact in float64 · trained · fast</text>
+  <text class="s" x="36" y="454">⌁ the agent never edits the kernel to make a program pass, and never weakens a signature to reach done</text>
+</svg>

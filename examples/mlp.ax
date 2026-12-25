@@ -1,0 +1,6 @@
+-- A two-layer perceptron:  h = relu(W₁x + b₁),   y = W₂h + b₂.
+-- The shapes are part of the signature: an input of width D, a hidden layer of width H,
+-- C classes.  Swapping an argument, or a matrix of the wrong width, does not check.
+
+mlp : (D : ℤ | D > 0) → (H : ℤ | H > 0) → (C : ℤ | C > 0) → Vec H (Vec D ℝ) → Vec H ℝ → Vec C (Vec H ℝ) → Vec C ℝ → Vec D ℝ → Vec C ℝ
+mlp D H C w1 b1 w2 b2 x ≔ vadd b2 (mvmul w2 (map relu (vadd b1 (mvmul w1 x))))

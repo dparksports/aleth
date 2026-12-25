@@ -4,13 +4,16 @@ Notation
     n : τ             has type                  f x ≔ e            is defined as
     (x : τ) → σ       function type             f x | g ≔ e         … with guard g (first match wins)
     {x : τ | P}       values of τ satisfying P  ?h                 a hole: not written yet
+    Vec n τ           a sequence of n elements   ⟨1, 2, 3⟩          a sequence literal
+    v[i], #v          element i, the length      ℝ                  real numbers (0.5)
+    prim f : τ        a primitive: a trusted contract, implemented by the backend
     ∀ of the logic    ∧ ∨ ¬ → ↔   = ≠ < ≤ > ≥   + − ·   / mod
 
 ASCII spellings are accepted everywhere and printed in canonical (symbol) form, so
 every program has exactly one canonical spelling:  :=  ->  /\  \/  ~  !=  <=  >=
--  *  and so on, plus the words  and or not true false int bool text iff implies.
+-  *  and so on, plus the words  and or not true false int bool text real iff implies.
 
-Declarations are line based.  An expression may span lines only inside parentheses.
+Declarations are line based.  An expression may span lines only inside brackets.
 A `decreasing` line after a function's clauses names its termination measure.
 """
 from typing import Dict, Iterator, List, Optional, Set, Tuple
@@ -29,84 +32,125 @@ class Span:
 
 
 class Expr:
-    __slots__ = ('span',)
+    # `ty` is the type the checker inferred for this node (None until checked); the code generator uses it.
+    __slots__ = ('span', 'ty')
+
+    def _init(self, span: Span) -> None:
+        self.span, self.ty = span, None
 
 
 class IntLit(Expr):
     __slots__ = ('n',)
 
     def __init__(self, n: int, span: Span) -> None:
-        self.n, self.span = n, span
+        self._init(span)
+        self.n = n
+
+
+class RealLit(Expr):
+    __slots__ = ('value', 'text')
+
+    def __init__(self, value: float, text: str, span: Span) -> None:
+        self._init(span)
+        self.value, self.text = value, text
 
 
 class BoolLit(Expr):
     __slots__ = ('b',)
 
     def __init__(self, b: bool, span: Span) -> None:
-        self.b, self.span = b, span
+        self._init(span)
+        self.b = b
 
 
 class StrLit(Expr):
     __slots__ = ('s',)
 
     def __init__(self, s: str, span: Span) -> None:
-        self.s, self.span = s, span
+        self._init(span)
+        self.s = s
 
 
 class Var(Expr):
     __slots__ = ('name',)
 
     def __init__(self, name: str, span: Span) -> None:
-        self.name, self.span = name, span
+        self._init(span)
+        self.name = name
 
 
 class Hole(Expr):
     __slots__ = ('name',)
 
     def __init__(self, name: str, span: Span) -> None:
-        self.name, self.span = name, span
+        self._init(span)
+        self.name = name
 
 
 class Ann(Expr):
     __slots__ = ('expr', 'type')
 
     def __init__(self, expr: Expr, type, span: Span) -> None:
-        self.expr, self.type, self.span = expr, type, span
+        self._init(span)
+        self.expr, self.type = expr, type
 
 
 class Un(Expr):
+    """`−x`, `¬p`, or `#v` (the length of a sequence)."""
     __slots__ = ('op', 'expr')
 
     def __init__(self, op: str, expr: Expr, span: Span) -> None:
-        self.op, self.expr, self.span = op, expr, span
+        self._init(span)
+        self.op, self.expr = op, expr
 
 
 class Bin(Expr):
     __slots__ = ('op', 'left', 'right')
 
     def __init__(self, op: str, left: Expr, right: Expr, span: Span) -> None:
-        self.op, self.left, self.right, self.span = op, left, right, span
+        self._init(span)
+        self.op, self.left, self.right = op, left, right
+
+
+class VecLit(Expr):
+    __slots__ = ('elems',)
+
+    def __init__(self, elems: List[Expr], span: Span) -> None:
+        self._init(span)
+        self.elems = elems
+
+
+class Index(Expr):
+    """`v[i]`: element i of a sequence.  Indices start at 0."""
+    __slots__ = ('vec', 'idx')
+
+    def __init__(self, vec: Expr, idx: Expr, span: Span) -> None:
+        self._init(span)
+        self.vec, self.idx = vec, idx
 
 
 class If(Expr):
     __slots__ = ('branches', 'else_body')
 
     def __init__(self, branches: List[Tuple[Expr, Expr]], else_body: Expr, span: Span) -> None:
-        self.branches, self.else_body, self.span = branches, else_body, span
+        self._init(span)
+        self.branches, self.else_body = branches, else_body
 
 
 class Let(Expr):
     __slots__ = ('name', 'value', 'body')
 
     def __init__(self, name: str, value: Expr, body: Expr, span: Span) -> None:
-        self.name, self.value, self.body, self.span = name, value, body, span
+        self._init(span)
+        self.name, self.value, self.body = name, value, body
 
 
 class App(Expr):
     __slots__ = ('head', 'args')
 
     def __init__(self, head: Expr, args: List[Expr], span: Span) -> None:
-        self.head, self.args, self.span = head, args, span
+        self._init(span)
+        self.head, self.args = head, args
 
 
 class Type:
@@ -123,7 +167,8 @@ class TyBase(Type):
 INT = TyBase('ℤ')
 BOOL = TyBase('𝔹')
 STR = TyBase('𝕊')
-BASES = {'ℤ': INT, '𝔹': BOOL, '𝕊': STR}
+REAL = TyBase('ℝ')
+BASES = {'ℤ': INT, '𝔹': BOOL, '𝕊': STR, 'ℝ': REAL}
 
 
 class TyFun(Type):
@@ -140,11 +185,27 @@ class TyRefine(Type):
         self.name, self.base, self.pred = name, base, pred
 
 
+class TyVec(Type):
+    """A sequence of `n` elements, each of type `elem`.  A refinement on `elem` holds for every element."""
+    __slots__ = ('n', 'elem')
+
+    def __init__(self, n: Expr, elem: Type) -> None:
+        self.n, self.elem = n, elem
+
+
 class Decl:
     __slots__ = ('span',)
 
 
 class Sig(Decl):
+    __slots__ = ('name', 'type')
+
+    def __init__(self, name: str, type: Type, span: Span) -> None:
+        self.name, self.type, self.span = name, type, span
+
+
+class Prim(Decl):
+    """A primitive: its contract is trusted, and the backend supplies the implementation."""
     __slots__ = ('name', 'type')
 
     def __init__(self, name: str, type: Type, span: Span) -> None:
@@ -167,11 +228,12 @@ class Measure(Decl):
 
 # ------------------------------------------------------------------- lexer
 
-KEYWORDS = {'if', 'then', 'elif', 'else', 'let', 'in', 'decreasing'}
+KEYWORDS = {'if', 'then', 'elif', 'else', 'let', 'in', 'decreasing', 'prim', 'Vec'}
 WORD_OPS = {
     'true': '⊤', 'false': '⊥', 'and': '∧', 'or': '∨', 'not': '¬', 'mod': 'mod',
-    'int': 'ℤ', 'bool': '𝔹', 'text': '𝕊', 'str': '𝕊', 'iff': '↔', 'implies': '→',
+    'int': 'ℤ', 'bool': '𝔹', 'text': '𝕊', 'str': '𝕊', 'real': 'ℝ', 'iff': '↔', 'implies': '→',
 }
+OPENERS, CLOSERS = '({[⟨', ')}]⟩'
 _SYMBOL_TEXT = [
     (':=', '≔'), ('->', '→'), ('=>', '→'), ('/\\', '∧'), ('\\/', '∨'), ('<=>', '↔'),
     ('!=', '≠'), ('=/=', '≠'), ('==', '='), ('<=', '≤'), ('>=', '≥'),
@@ -179,9 +241,11 @@ _SYMBOL_TEXT = [
     ('≤', '≤'), ('≥', '≥'), ('−', '−'), ('·', '·'), ('×', '·'), ('~', '¬'),
     (':', ':'), ('=', '='), ('<', '<'), ('>', '>'), ('+', '+'), ('-', '−'), ('*', '·'),
     ('/', '/'), ('(', '('), (')', ')'), ('{', '{'), ('}', '}'), ('|', '|'), (',', ','), (';', 'nl'),
-    ('⊤', '⊤'), ('⊥', '⊥'), ('ℤ', 'ℤ'), ('𝔹', '𝔹'), ('𝕊', '𝕊'),
+    ('[', '['), (']', ']'), ('⟨', '⟨'), ('⟩', '⟩'), ('#', '#'),
+    ('⊤', '⊤'), ('⊥', '⊥'), ('ℤ', 'ℤ'), ('𝔹', '𝔹'), ('𝕊', '𝕊'), ('ℝ', 'ℝ'),
 ]
 SYMBOLS = sorted(_SYMBOL_TEXT, key=lambda pair: -len(pair[0]))
+DIGITS = '0123456789'
 
 
 class Tok:
@@ -201,7 +265,7 @@ class LexError(Exception):
 
 
 def _ident_start(ch: str) -> bool:
-    # Unicode files ℤ, 𝔹 and 𝕊 under letters; they are reserved for the base types.
+    # Unicode files ℤ, ℝ, 𝔹 and 𝕊 under letters; they are reserved for the base types.
     return (ch.isalpha() or ch == '_') and ch not in BASES
 
 
@@ -237,11 +301,11 @@ def tokenize(src: str) -> List[Tok]:
             if not src.startswith(text, i):
                 continue
             matched = True
-            if canon == '(' or canon == '{':
+            if canon in OPENERS:
                 depth += 1
-            elif canon == ')' or canon == '}':
+            elif canon in CLOSERS:
                 depth = max(0, depth - 1)
-            if canon == 'nl':                             # `;` separates declarations on one line
+            if canon == 'nl':                             # `;` separates declarations
                 if depth == 0 and toks and toks[-1].kind != 'nl':
                     emit('nl', ';', start, i + 1, col + 1)
             else:
@@ -264,10 +328,14 @@ def tokenize(src: str) -> List[Tok]:
             emit(kind, text, start, j, col + j - i)
             col, i = col + j - i, j
             continue
-        if ch in '0123456789':
+        if ch in DIGITS:
             j = i
-            while j < n and src[j] in '0123456789':
+            while j < n and src[j] in DIGITS:
                 j += 1
+            if j < n and src[j] == '.' and j + 1 < n and src[j + 1] in DIGITS:
+                j += 1                                   # a real literal: digits, a dot, digits
+                while j < n and src[j] in DIGITS:
+                    j += 1
             emit('num', src[i:j], start, j, col + j - i)
             col, i = col + j - i, j
             continue
@@ -304,7 +372,7 @@ class ParseError(Exception):
 
 
 CMP = ('=', '≠', '<', '≤', '>', '≥')
-ATOM_OPS = ('(', '⊤', '⊥')
+ATOM_OPS = ('(', '⊤', '⊥', '⟨')
 
 
 class Parser:
@@ -360,10 +428,14 @@ class Parser:
         return decls
 
     def decl(self) -> Decl:
+        if self.at('kw', 'prim'):
+            start = self.next()
+            name = self.expect('ident')
+            self.expect('op', ':')
+            return Prim(name.text, self.parse_type(), self.span(start))
         name = self.expect('ident')
         if self.accept('op', ':'):
-            ty = self.parse_type()
-            return Sig(name.text, ty, self.span(name))
+            return Sig(name.text, self.parse_type(), self.span(name))
         params: List[str] = []
         while self.at('ident'):
             params.append(self.next().text)
@@ -403,6 +475,10 @@ class Parser:
     def parse_type_atom(self) -> Type:
         if self.at('op') and self.peek().text in BASES:
             return BASES[self.next().text]
+        if self.at('kw', 'Vec'):
+            self.next()
+            n = self.parse_length()
+            return TyVec(n, self.parse_type_atom())
         if self.accept('op', '{'):
             name = self.expect('ident').text
             self.expect('op', ':')
@@ -415,7 +491,22 @@ class Parser:
             t = self.parse_type()
             self.expect('op', ')')
             return t
-        raise ParseError('expected a type (ℤ, 𝔹, 𝕊, a refinement {x : τ | P}, or a function type)', self.peek())
+        raise ParseError('expected a type (ℤ, ℝ, 𝔹, 𝕊, Vec n τ, a refinement {x : τ | P}, or a function type)', self.peek())
+
+    def parse_length(self) -> Expr:
+        """The length of a Vec type: a name, a literal, or an expression in parentheses."""
+        if self.accept('op', '('):
+            n = self.parse_expr()
+            self.expect('op', ')')
+            return n
+        t = self.peek()
+        if t.kind == 'num' and '.' not in t.text:
+            self.next()
+            return IntLit(int(t.text), self.span(t))
+        if t.kind == 'ident':
+            self.next()
+            return Var(t.text, self.span(t))
+        raise ParseError('expected the length of the Vec (a name, a number, or an expression in parentheses)', t)
 
     # -- expressions, lowest precedence first
 
@@ -495,6 +586,10 @@ class Parser:
             start = self.next()
             e = self.parse_unary()
             return Un('−', e, self.span(start))
+        if self.at('op', '#'):
+            start = self.next()
+            e = self.parse_unary()
+            return Un('#', e, self.span(start))
         return self.parse_app()
 
     def _starts_atom(self, k: int = 0) -> bool:
@@ -502,19 +597,32 @@ class Parser:
         return t.kind in ('ident', 'num', 'str', 'hole') or (t.kind == 'op' and t.text in ATOM_OPS)
 
     def parse_app(self) -> Expr:
-        head = self.parse_atom()
+        head = self.parse_indexed()
         args: List[Expr] = []
         while self._starts_atom():
-            args.append(self.parse_atom())
+            args.append(self.parse_indexed())
         if not args:
             return head
         return App(head, args, Span(head.span.line, head.span.col, args[-1].span.end_line, args[-1].span.end_col,
                                     head.span.start, args[-1].span.end))
 
+    def parse_indexed(self) -> Expr:
+        """An atom, possibly followed by indices:  v[i], m[i][j]."""
+        e = self.parse_atom()
+        while self.at('op', '['):
+            self.next()
+            idx = self.parse_expr()
+            self.expect('op', ']')
+            e = Index(e, idx, Span(e.span.line, e.span.col, self.toks[self.i - 1].line, self.toks[self.i - 1].ecol,
+                                   e.span.start, self.toks[self.i - 1].end))
+        return e
+
     def parse_atom(self) -> Expr:
         t = self.peek()
         if t.kind == 'num':
             self.next()
+            if '.' in t.text:
+                return RealLit(float(t.text), t.text, self.span(t))
             return IntLit(int(t.text), self.span(t))
         if t.kind == 'str':
             self.next()
@@ -532,6 +640,15 @@ class Parser:
         if t.kind == 'op' and t.text in ('⊤', '⊥'):
             self.next()
             return BoolLit(t.text == '⊤', self.span(t))
+        if t.kind == 'op' and t.text == '⟨':
+            self.next()
+            elems: List[Expr] = []
+            while not self.at('op', '⟩'):
+                elems.append(self.parse_expr())
+                if not self.accept('op', ','):
+                    break
+            self.expect('op', '⟩')
+            return VecLit(elems, self.span(t))
         if t.kind == 'op' and t.text == '(':
             self.next()
             e = self.parse_expr()
@@ -585,7 +702,7 @@ def parse_expr(src: str) -> Expr:
 PREC = {'↔': 1, '→': 2, '∨': 3, '∧': 4, '¬': 5, '=': 6, '≠': 6, '<': 6, '≤': 6, '>': 6, '≥': 6,
         '+': 7, '−': 7, '·': 8, 'mod': 8, '/': 8}
 RIGHT_ASSOC = ('↔', '→')
-_ATOMS = (IntLit, BoolLit, StrLit, Var, Hole, Ann)
+_ATOMS = (IntLit, RealLit, BoolLit, StrLit, Var, Hole, Ann, Index, VecLit)
 
 
 def _wrap(s: str, own: int, need: int) -> str:
@@ -596,6 +713,8 @@ def show(e: Expr, need: int = 0) -> str:
     """Canonical spelling of an expression."""
     if isinstance(e, IntLit):
         return _wrap(str(e.n), 12, need)
+    if isinstance(e, RealLit):
+        return _wrap(e.text, 12, need)
     if isinstance(e, BoolLit):
         return _wrap('⊤' if e.b else '⊥', 12, need)
     if isinstance(e, StrLit):
@@ -604,20 +723,24 @@ def show(e: Expr, need: int = 0) -> str:
         return _wrap(('?' if isinstance(e, Hole) else '') + e.name, 12, need)
     if isinstance(e, Ann):
         return _wrap('(%s : %s)' % (show(e.expr), show_type(e.type)), 12, need)
+    if isinstance(e, VecLit):
+        return _wrap('⟨%s⟩' % ', '.join(show(x) for x in e.elems), 12, need)
+    if isinstance(e, Index):
+        return _wrap('%s[%s]' % (show(e.vec, 11), show(e.idx)), 11, need)
     if isinstance(e, Un):
         if e.op == '¬':
             return _wrap('¬' + show(e.expr, 7), 5, need)        # ¬(a < b): the negation reaches the whole comparison
-        return _wrap('−' + show(e.expr, 10), 10, need)
+        return _wrap(e.op + show(e.expr, 10), 10, need)         # −x, #v
     if isinstance(e, Bin):
         p = PREC[e.op]
         right = e.op in RIGHT_ASSOC
-        if e.op == '·':                                  # multiplication is written tight, as on paper
+        if e.op == '·':                                      # multiplication is written tight, as on paper
             return _wrap('%s·%s' % (show(e.left, p + (1 if right else 0)), show(e.right, p + (0 if right else 1))), p, need)
         return _wrap('%s %s %s' % (show(e.left, p + (1 if right else 0)), e.op, show(e.right, p + (0 if right else 1))), p, need)
     if isinstance(e, App):
         parts = [show(e.head, 11)]
         for a in e.args:
-            parts.append(show(a, 12) if isinstance(a, _ATOMS) else '(' + show(a) + ')')
+            parts.append(show(a, 11) if isinstance(a, _ATOMS) else '(' + show(a) + ')')
         return _wrap(' '.join(parts), 11, need)
     if isinstance(e, If):
         parts = ['if', show(e.branches[0][0]), 'then', show(e.branches[0][1])]
@@ -636,6 +759,9 @@ def show_type(t: Type, need: int = 0) -> str:
         return _wrap(t.name, 12, need)
     if isinstance(t, TyRefine):
         return _wrap('{%s : %s | %s}' % (t.name, show_type(t.base), show(t.pred)), 12, need)
+    if isinstance(t, TyVec):
+        length = show(t.n, 12) if isinstance(t.n, (Var, IntLit)) else '(' + show(t.n) + ')'
+        return _wrap('Vec %s %s' % (length, show_type(t.elem, 12)), 11, need)
     if isinstance(t, TyFun):
         if t.param is None or t.param not in type_vars(t.rtype):
             left = show_type(t.ptype, 1)
@@ -648,8 +774,8 @@ def show_type(t: Type, need: int = 0) -> str:
 
 
 def show_decl(d: Decl) -> str:
-    if isinstance(d, Sig):
-        return '%s : %s' % (d.name, show_type(d.type))
+    if isinstance(d, (Sig, Prim)):
+        return '%s%s : %s' % ('prim ' if isinstance(d, Prim) else '', d.name, show_type(d.type))
     if isinstance(d, Clause):
         parts = [d.name] + list(d.params)
         if d.guard is not None:
@@ -697,6 +823,12 @@ def walk(e: Expr) -> Iterator[Expr]:
     elif isinstance(e, Bin):
         yield from walk(e.left)
         yield from walk(e.right)
+    elif isinstance(e, VecLit):
+        for x in e.elems:
+            yield from walk(x)
+    elif isinstance(e, Index):
+        yield from walk(e.vec)
+        yield from walk(e.idx)
     elif isinstance(e, If):
         for cond, body in e.branches:
             yield from walk(cond)
@@ -718,7 +850,7 @@ def free_vars(e: Expr) -> Set[str]:
         return free_vars(e.expr) | set(type_vars(e.type))
     if isinstance(e, Let):
         return free_vars(e.value) | (free_vars(e.body) - {e.name})
-    if isinstance(e, (IntLit, BoolLit, StrLit, Hole)):
+    if isinstance(e, (IntLit, RealLit, BoolLit, StrLit, Hole)):
         return set()
     out: Set[str] = set()
     for part in _children(e):
@@ -731,6 +863,10 @@ def _children(e: Expr) -> List[Expr]:
         return [e.expr]
     if isinstance(e, Bin):
         return [e.left, e.right]
+    if isinstance(e, VecLit):
+        return list(e.elems)
+    if isinstance(e, Index):
+        return [e.vec, e.idx]
     if isinstance(e, If):
         return [x for pair in e.branches for x in pair] + [e.else_body]
     if isinstance(e, App):
@@ -743,6 +879,8 @@ def type_vars(t: Type) -> Set[str]:
         return set()
     if isinstance(t, TyRefine):
         return set(type_vars(t.base)) | (free_vars(t.pred) - {t.name})
+    if isinstance(t, TyVec):
+        return set(free_vars(t.n)) | set(type_vars(t.elem))
     if isinstance(t, TyFun):
         out = set(type_vars(t.ptype)) | set(type_vars(t.rtype))
         if t.param is not None:
@@ -769,6 +907,10 @@ def subst(e: Expr, x: str, rep: Expr, avoid: Set[str]) -> Expr:
         return Un(e.op, subst(e.expr, x, rep, avoid), e.span)
     if isinstance(e, Bin):
         return Bin(e.op, subst(e.left, x, rep, avoid), subst(e.right, x, rep, avoid), e.span)
+    if isinstance(e, VecLit):
+        return VecLit([subst(a, x, rep, avoid) for a in e.elems], e.span)
+    if isinstance(e, Index):
+        return Index(subst(e.vec, x, rep, avoid), subst(e.idx, x, rep, avoid), e.span)
     if isinstance(e, If):
         return If([(subst(c, x, rep, avoid), subst(b, x, rep, avoid)) for c, b in e.branches],
                   subst(e.else_body, x, rep, avoid), e.span)
@@ -790,6 +932,8 @@ def subst(e: Expr, x: str, rep: Expr, avoid: Set[str]) -> Expr:
 def subst_type(t: Type, x: str, rep: Expr, avoid: Set[str]) -> Type:
     if isinstance(t, TyBase):
         return t
+    if isinstance(t, TyVec):
+        return TyVec(subst(t.n, x, rep, avoid), subst_type(t.elem, x, rep, avoid))
     if isinstance(t, TyRefine):
         base = subst_type(t.base, x, rep, avoid)
         if t.name == x:
@@ -828,7 +972,7 @@ def program_names(decls: List[Decl]) -> Set[str]:
                 names.update(_type_names(part.type))
 
     for d in decls:
-        if isinstance(d, Sig):
+        if isinstance(d, (Sig, Prim)):
             names.add(d.name)
             names |= _type_names(d.type)
         elif isinstance(d, Clause):
@@ -847,6 +991,8 @@ def _type_names(t: Type) -> Set[str]:
         return set()
     if isinstance(t, TyRefine):
         return {t.name} | _type_names(t.base) | free_vars(t.pred)
+    if isinstance(t, TyVec):
+        return free_vars(t.n) | _type_names(t.elem)
     if isinstance(t, TyFun):
         out = _type_names(t.ptype) | _type_names(t.rtype)
         if t.param is not None:

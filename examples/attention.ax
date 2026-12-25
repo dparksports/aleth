@@ -1,0 +1,5 @@
+-- Attention(Q, K, V) = softmax(QKᵀ / √d_k) V
+-- Vaswani et al., "Attention Is All You Need" (2017), equation 1.
+
+attend : (T : ℤ | T > 0) → (D : ℤ | D > 0) → Vec T (Vec D ℝ) → Vec T (Vec D ℝ) → Vec T (Vec D ℝ) → Vec T (Vec D ℝ)
+attend T D q k v ≔ matmul (msoftmax (mscale (rsqrt (toRealPos D)) (matmul q (transpose k)))) v

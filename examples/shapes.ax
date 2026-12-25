@@ -1,0 +1,5 @@
+-- The same attention, written with keys of another width.  `transpose k` then has rows of
+-- length E where `q` has rows of length D, and no input can make both true.
+
+attend : (T : ℤ | T > 0) → (D : ℤ | D > 0) → (E : ℤ | E > 0) → Vec T (Vec D ℝ) → Vec T (Vec E ℝ) → Vec T (Vec D ℝ) → Vec T (Vec D ℝ)
+attend T D E q k v ≔ matmul (msoftmax (mscale (rsqrt (toRealPos D)) (matmul q (transpose k)))) v

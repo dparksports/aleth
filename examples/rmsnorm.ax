@@ -1,0 +1,18 @@
+-- RMSNorm:  a_i = x_i / sqrt( (1/n) Σ_j x_j² + ε )      with g_i = 1
+-- Zhang & Sennrich, "Root Mean Square Layer Normalization" (2019), equation 9.
+-- The paper takes two things for granted: n > 0, and ε > 0.  Without ε the root would be taken
+-- of a mean square that can be 0 (an all-zero input), and the checker refuses exactly that.
+
+sq : ℝ → {r : ℝ | r ≥ 0}
+sq x ≔ x·x
+
+-- The prelude's `sum` promises nothing about its result.  That a sum of non-negative numbers is
+-- non-negative is true, and not something the checker can derive: so it is declared here, and the
+-- report lists it under `assumed`.
+prim sum : (n : ℤ) → Vec n {r : ℝ | r ≥ 0} → {r : ℝ | r ≥ 0}
+
+mean_square : (n : ℤ | n > 0) → Vec n ℝ → {r : ℝ | r ≥ 0}
+mean_square n x ≔ sum (map sq x) / toRealPos n
+
+rmsnorm : (n : ℤ | n > 0) → (e : ℝ | e > 0) → Vec n ℝ → Vec n ℝ
+rmsnorm n e x ≔ vscale (rsqrt (mean_square n x + e)) x

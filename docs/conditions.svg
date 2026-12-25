@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="440" viewBox="0 0 920 440" role="img" aria-label="What an Aleth report looks like: the missing condition, the numbers, the input that breaks it">
+  <style>
+    .t  { font: 600 13px Helvetica, Arial, sans-serif; fill: #0f172a; }
+    .h  { font: 600 12px Helvetica, Arial, sans-serif; fill: #64748b; letter-spacing: 0.08em; }
+    .s  { font: 12px Helvetica, Arial, sans-serif; fill: #475569; }
+    .c  { font: 11px Menlo, Consolas, monospace; fill: #0f172a; }
+    .cf { font: 600 11px Menlo, Consolas, monospace; fill: #9a3412; }
+    .cg { font: 600 11px Menlo, Consolas, monospace; fill: #065f46; }
+  </style>
+
+  <rect x="1" y="1" width="918" height="438" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+
+  <!-- panel 1: a shape that cannot be two things -->
+  <rect x="30" y="30" width="272" height="330" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="h" x="48" y="56">SHAPES</text>
+  <text class="c"  x="48" y="84">attend T D E q k v ≔</text>
+  <text class="c"  x="48" y="102">  matmul (msoftmax (mscale …</text>
+  <text class="c"  x="48" y="120">  (matmul q (transpose k)))) v</text>
+  <rect x="48" y="138" width="236" height="96" rx="8" fill="#eef2ff" stroke="#6366f1" stroke-width="1.2"/>
+  <text class="cf" x="60" y="158">E-TYPE</text>
+  <text class="c"  x="60" y="176">the shapes of the arguments</text>
+  <text class="c"  x="60" y="192">of `matmul` do not agree: a</text>
+  <text class="c"  x="60" y="208">length would have to be D</text>
+  <text class="c"  x="60" y="224" font-weight="bold">and E at the same time</text>
+  <text class="s"  x="48" y="240"> </text>
+  <text class="s"  x="48" y="286">found while checking — no</text>
+  <text class="s"  x="48" y="304">tensor was ever allocated,</text>
+  <text class="s"  x="48" y="322">no GPU was ever involved</text>
+
+  <!-- panel 2: the arithmetic, shown -->
+  <rect x="324" y="30" width="272" height="330" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="h" x="342" y="56">HYPERPARAMETERS</text>
+  <text class="c"  x="342" y="84">kv_heads : {k : ℤ | k > 0 ∧</text>
+  <text class="c"  x="342" y="102">            d_model mod k = 0}</text>
+  <text class="c"  x="342" y="120">kv_heads ≔ 7</text>
+  <rect x="342" y="138" width="236" height="96" rx="8" fill="#eef2ff" stroke="#6366f1" stroke-width="1.2"/>
+  <text class="cf" x="354" y="158">E-RESULT · walkthrough</text>
+  <text class="c"  x="354" y="176">7 must satisfy</text>
+  <text class="c"  x="354" y="192">`7 > 0 ∧ d_model mod 7 = 0`</text>
+  <text class="cg" x="354" y="208">d_model mod 7   = 6</text>
+  <text class="cg" x="354" y="224" font-weight="bold">d_model mod 7 = 0   false</text>
+  <text class="s"  x="342" y="286">the condition a paper states</text>
+  <text class="s"  x="342" y="304">in passing, with the numbers</text>
+  <text class="s"  x="342" y="322">that fail it</text>
+
+  <!-- panel 3: an input that breaks it -->
+  <rect x="618" y="30" width="272" height="330" rx="12" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text class="h" x="636" y="56">POSITIVITY</text>
+  <text class="c"  x="636" y="84">scale : (w : ℝ) → (x : ℝ | x > 0)</text>
+  <text class="c"  x="636" y="102">        → {y : ℝ | y > 0}</text>
+  <text class="c"  x="636" y="120">scale w x ≔ w·x</text>
+  <rect x="636" y="138" width="236" height="96" rx="8" fill="#eef2ff" stroke="#6366f1" stroke-width="1.2"/>
+  <text class="cf" x="648" y="158">E-RESULT · counterexample</text>
+  <text class="cg" x="648" y="176">w = -1.0   x = 1.0</text>
+  <text class="cg" x="648" y="192">w·x     = -1.0</text>
+  <text class="cg" x="648" y="208" font-weight="bold">w·x > 0   false</text>
+  <text class="c"  x="648" y="224" font-weight="bold"></text>
+  <text class="s"  x="636" y="286">a real input, checked by exact</text>
+  <text class="s"  x="636" y="304">evaluation before it is shown,</text>
+  <text class="s"  x="636" y="322">with what was already known</text>
+
+  <!-- footer -->
+  <line x1="30" y1="380" x2="890" y2="380" stroke="#e2e8f0"/>
+  <text class="t" x="460" y="408" text-anchor="middle">every report names the condition that is missing — and, wherever it can, the numbers and the input that break it</text>
+</svg>
