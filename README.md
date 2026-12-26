@@ -1,4 +1,4 @@
-# Aleth (working name)
+# Aleth  
 
 A programming language written in mathematical notation, for the parts of ML research that are
 *conditions*: shapes, divisibility, positivity, bounds, termination. You write a layer or a
