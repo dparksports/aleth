@@ -596,6 +596,13 @@ network, no third-party tools; anything not green blocks the release.
 
 <p>Made with the Aleth agent loop: <code>check → repair → fill → done → run</code></p>
 
+<p><b>Research &amp; development project.</b> Aleth is an experiment, not a product: a language and a
+checker for studying how agents and people can verify the same mathematics. It is shared as-is
+under the <a href="LICENSE">Apache License 2.0</a>, with no promise of stability, and claims nothing
+beyond what its diagnostics show.</p>
+
+<p>Copyright © 2026 <a href="https://github.com/dparksports">dparksports</a> · Made with ❤️ in California</p>
+
 </div>
 
 ## Not built yet
