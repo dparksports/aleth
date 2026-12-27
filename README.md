@@ -571,6 +571,33 @@ network, no third-party tools; anything not green blocks the release.
 
 [Apache License 2.0](LICENSE).
 
+---
+
+<div align="center">
+
+<p><a href="https://github.com/dparksports/aleth"><img src="docs/notation.svg" alt="Aleth notation" height="36" align="center"></a> <b>Aleth</b> — a language written in mathematical notation, for the conditions ML research takes for granted.</p>
+
+<p>
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#notation">Notation</a> ·
+  <a href="#from-a-paper-to-a-program">Paper → program</a> ·
+  <a href="#working-with-an-agent">Agents</a> ·
+  <a href="docs/reference.md">Prelude reference</a> ·
+  <a href="docs/workflow.md">Workflow</a> ·
+  <a href="AGENTS.md">AGENTS.md</a>
+</p>
+
+<p>
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.9%2B-306998?logo=python&logoColor=white" alt="Python 3.9+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-D22128" alt="Apache-2.0"></a>
+  <a href="#local-ci-and-releases"><img src="https://img.shields.io/badge/CI-ci.sh%20%28local%2C%20no%20network%29-2ea44f" alt="ci.sh: local CI, no network"></a>
+  <a href="https://github.com/dparksports/aleth/tags"><img src="https://img.shields.io/badge/release-v2026.12.26-8250df" alt="Release v2026.12.26"></a>
+</p>
+
+<p>Made with the Aleth agent loop: <code>check → repair → fill → done → run</code></p>
+
+</div>
+
 ## Not built yet
 
 A Rust port, user-defined data types, lambdas, loops, randomness and input/output, differentiation
