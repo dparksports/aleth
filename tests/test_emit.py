@@ -18,7 +18,7 @@ from aleth import kernel as K
 from tests.test_cli import call
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TORCH_CALLS = {'abs', 'exp', 'log', 'sqrt', 'rsqrt', 'sigmoid', 'tanh', 'relu', 'tensor', 'softmax', 'stack', 'cat'}
+TORCH_CALLS = {'abs', 'all', 'exp', 'log', 'sqrt', 'rsqrt', 'sigmoid', 'tanh', 'relu', 'tensor', 'softmax', 'stack', 'cat'}
 
 with open(os.path.join(ROOT, 'examples', 'attention.ax'), encoding='utf-8') as _handle:
     ATTENTION = _handle.read()
@@ -68,9 +68,14 @@ mm T D q k ≔ matmul q (transpose k)
 ]
 
 
-def generated(src, lang='python'):
+def generated(src, lang='python', checked=False):
     report = K.check_source(src)
-    return report, Em.emit(report, lang, source='test.ax')
+    return report, Em.emit(report, lang, 'test.ax', text=src, checked=checked)
+
+
+def example(name):
+    with open(os.path.join(ROOT, 'examples', name), encoding='utf-8') as handle:
+        return handle.read()
 
 
 def run_generated(code):
@@ -114,8 +119,9 @@ class PythonBackend(unittest.TestCase):
     def test_the_clauses_become_branches_in_order(self):
         src = 'sign : ℤ → ℤ\nsign n | n < 0 ≔ −1\nsign n | n = 0 ≔ 0\nsign n ≔ 1\n'
         _, code = generated(src)
-        self.assertEqual(code.rstrip('\n').split('\n')[-6:], [
-            'def sign(n):',
+        lines = code.rstrip('\n').split('\n')
+        at = lines.index('    """')                       # the end of the docstring
+        self.assertEqual(lines[at + 1:], [
             '    if (n < 0):',
             '        return (-1)',
             '    if (n == 0):',
@@ -142,21 +148,25 @@ class PythonBackend(unittest.TestCase):
 
 class TorchBackend(unittest.TestCase):
     def test_valid_python_with_every_name_defined(self):
-        for title, src, name, inputs in PROGRAMS:
-            report = K.check_source(src)
-            code = Em.emit(report, 'torch', 'test.ax')
-            tree = ast.parse(code)
-            defined = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)}
-            defined |= {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
-            defined |= {a.asname or a.name.split('.')[0] for node in ast.walk(tree)
-                        if isinstance(node, (ast.Import, ast.ImportFrom)) for a in node.names}
-            local = {a.arg for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.Lambda)) for a in node.args.args}
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
-                    self.assertTrue(node.id in defined or node.id in local or node.id in dir(builtins),
-                                    (title, node.id))
-                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == 'torch':
-                    self.assertIn(node.attr, TORCH_CALLS, (title, node.attr))
+        for checked in (False, True):
+            for title, src, name, inputs in PROGRAMS:
+                code = generated(src, 'torch', checked)[1]
+                self.every_name_defined(code, title)
+
+    def every_name_defined(self, code, title):
+        """Valid Python, every name it loads defined somewhere, and only calls of `torch` that exist."""
+        tree = ast.parse(code)
+        defined = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)}
+        defined |= {node.name for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))}
+        defined |= {a.asname or a.name.split('.')[0] for node in ast.walk(tree)
+                    if isinstance(node, (ast.Import, ast.ImportFrom)) for a in node.names}
+        local = {a.arg for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.Lambda)) for a in node.args.args}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+                self.assertTrue(node.id in defined or node.id in local or node.id in dir(builtins),
+                                (title, node.id))
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == 'torch':
+                self.assertIn(node.attr, TORCH_CALLS, (title, node.attr))
 
     def test_a_literal_becomes_a_tensor_and_a_product_becomes_matmul(self):
         _, code = generated('''\
@@ -202,6 +212,22 @@ class EmitCommand(unittest.TestCase):
             self.assertNotIn('code', out)
             compile(H.read(target), target, 'exec')
 
+    def test_the_checked_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = write(folder, ATTENTION)
+            status, out = call('emit', path)
+            self.assertEqual((status, out['checked']), (0, False))
+            self.assertNotIn('assert _conforms(', out['code'])
+            status, out = call('emit', path, '--checked')
+            self.assertEqual((status, out['checked']), (0, True))
+            self.assertIn("assert _conforms(q, (T, D)), '`attend`: argument `q` must be of type Vec T (Vec D ℝ)'", out['code'])
+            self.assertIn('    %s:4\n' % path, out['code'])             # where the definition is, in the file as given
+            self.assertIn('; program sha256:9346c226d209cbee', out['code'])
+            target = os.path.join(folder, 'attend.py')
+            status, out = call('emit', path, '--checked', '--lang', 'torch', '--output', target)
+            self.assertEqual((status, out['checked'], out['lang']), (0, True, 'torch'))
+            compile(H.read(target), target, 'exec')
+
     def test_a_primitive_without_an_implementation_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             path = write(folder, 'prim gelu : ℝ → ℝ\nlayer : ℝ → ℝ\nlayer x ≔ gelu x\n')
@@ -213,6 +239,109 @@ class EmitCommand(unittest.TestCase):
             self.assertEqual((status, out['code']), (1, 'E-RUN'))
             status, out = call('check', path, '--no-memory')
             self.assertEqual((status, out['assumed']), (0, ['gelu']))
+
+
+class TheCodeNamesItsEquation(unittest.TestCase):
+    def test_a_function_carries_its_equation_where_it_is_and_what_it_rests_on(self):
+        code = generated(ATTENTION)[1]
+        lines = code.split('\n')
+        self.assertTrue(lines[0].startswith('# Generated by aleth '))
+        self.assertIn('from test.ax (python backend). Real numbers are float64 here; the checker proved the program over the real numbers.', lines[0])
+        at = lines.index('def attend(T, D, q, k, v):')
+        self.assertEqual(lines[at + 1:at + 8], [
+            '    """attend T D q k v ≔ matmul (msoftmax (mscale (rsqrt (toRealPos D)) (matmul q (transpose k)))) v',
+            '',
+            '    test.ax:4',
+            '    needs: T > 0, D > 0',
+            '    gives: Vec T (Vec D ℝ)',
+            '    trusts: matmul, mscale, msoftmax, rsqrt, toRealPos, transpose',
+            '    """'])
+
+    def test_the_comment_above_a_definition_and_every_clause(self):
+        src = example('sign.ax')
+        lines = generated(src)[1].split('\n')
+        at = lines.index('def sign(n):')
+        self.assertEqual(lines[at + 1:at + 9], [
+            '    """sign n | n < 0 ≔ −1',
+            '    sign n | n = 0 ≔ 0',
+            '    sign n | n > 0 ≔ 1',
+            '',
+            '    The sign of an integer: one clause per case.',
+            '    The checker proves that the three guards cover every input, and that no clause is unreachable.',
+            '',
+            '    test.ax:3'])
+
+    def test_a_constant_gets_a_comment_and_what_is_assumed_is_said(self):
+        code = generated(example('hyper.ax'))[1]
+        self.assertIn('\n# heads ≔ 6 (test.ax, line 4)\nheads = 6\n', code)
+        code = generated(example('rmsnorm.ax'))[1]
+        self.assertIn('    trusted here (declared in this file): sum\n', code)
+
+    def test_a_docstring_does_not_pull_in_a_helper(self):
+        src = '-- only a comment names _matmul and _softmax\nf : ℤ → ℤ\nf n ≔ n\n'
+        code = generated(src)[1]
+        self.assertNotIn('def _matmul', code)
+        self.assertNotIn('def _softmax', code)
+        compile(code, '<generated>', 'exec')
+
+    def test_quotes_and_backslashes_in_a_comment_still_compile(self):
+        src = '-- says "hello", ' + "'" * 3 + ' and C:\\path\nf : ℤ → ℤ\nf n ≔ n\n'
+        space = run_generated(generated(src)[1])
+        self.assertTrue(space['f'].__doc__.startswith('f n ≔ n\n\nsays "hello", '))
+        self.assertIn('C:\\path', space['f'].__doc__)
+
+
+class CheckedBuild(unittest.TestCase):
+    def build(self, src):
+        report = K.check_source(src)
+        self.assertEqual(report.state, 'done', [d.message for d in report.diags])
+        return report, run_generated(Em.emit(report, 'python', 'test.ax', text=src, checked=True))
+
+    def refused(self, space, name, message, *args):
+        with self.assertRaises(AssertionError) as caught:
+            space[name](*args)
+        self.assertEqual(str(caught.exception), message)
+
+    def test_admissible_inputs_give_the_interpreter_result(self):
+        for title, src, name, inputs in PROGRAMS:
+            report, space = self.build(src)
+            for args in inputs:
+                self.assertEqual(space[name](*args), E.run(report, name, args)[0], (title, args))
+
+    def test_an_input_the_proof_excluded_is_refused_and_named(self):
+        report, space = self.build(ATTENTION)
+        q, v = [[1.0, 0.0], [0.0, 1.0]], [[1.0, 2.0], [3.0, 4.0]]
+        self.assertEqual(space['attend'](2, 2, q, q, v), E.run(report, 'attend', [2, 2, q, q, v])[0])
+        self.refused(space, 'attend', '`attend`: argument `T` must satisfy T > 0', 0, 2, q, q, v)
+        self.refused(space, 'attend', '`attend`: argument `D` must satisfy D > 0', 2, -1, q, q, v)
+        self.refused(space, 'attend', '`attend`: argument `q` must be of type Vec T (Vec D ℝ)',
+                     2, 2, [[1.0, 0.0, 5.0], [0.0, 1.0]], q, v)           # a row of the wrong width
+        self.refused(space, 'attend', '`attend`: argument `v` must be of type Vec T (Vec D ℝ)',
+                     2, 2, q, q, [[1.0], [1.0, 2.0]])                     # ragged
+
+    def test_a_condition_on_the_elements_holds_for_every_element(self):
+        _, space = self.build('pos : (n : ℤ | n > 0) → Vec n {r : ℝ | r ≥ 0} → ℝ\npos n v ≔ sum v\n')
+        self.assertEqual(space['pos'](2, [1.0, 2.0]), 3.0)
+        self.refused(space, 'pos', '`pos`: argument `v` must satisfy r ≥ 0', 2, [1.0, -2.0])
+
+    def test_a_condition_on_rows_applies_to_rows_not_to_elements(self):
+        _, space = self.build('rows : (m : ℤ | m > 0) → (n : ℤ | n > 0) → Vec m {r : Vec n ℝ | sum r = 1} → ℝ\n'
+                              'rows m n a ≔ sum (map sum a)\n')
+        self.assertEqual(space['rows'](2, 1, [[1.0], [1.0]]), 2.0)
+        self.assertEqual(space['rows'](1, 2, [[0.5, 0.5]]), 1.0)         # each row sums to one; no element does
+        self.refused(space, 'rows', '`rows`: argument `a` must satisfy sum r = 1', 1, 2, [[1.0, 1.0]])
+
+    def test_the_result_is_checked_before_it_is_returned(self):
+        # proved over the real numbers, and false in float64, where the product underflows to zero
+        _, space = self.build('g : (x : ℝ | x > 0) → (y : ℝ | y > 0) → {r : ℝ | r > 0}\ng x y ≔ x·y\n')
+        self.assertEqual(space['g'](2.0, 3.0), 6.0)
+        self.refused(space, 'g', 'the result of `g` must satisfy r > 0', 1e-200, 1e-200)
+
+    def test_guards_and_constants(self):
+        _, space = self.build(example('sign.ax'))
+        self.assertEqual([space['sign'](k) for k in (-5, 0, 7)], [-1, 0, 1])
+        _, space = self.build(example('hyper.ax'))
+        self.assertEqual((space['heads'], space['d_model'], space['head_dim']), (6, 384, 64))
 
 
 if __name__ == '__main__':

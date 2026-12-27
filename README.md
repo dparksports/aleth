@@ -139,10 +139,16 @@ bin/aleth check examples/numbers.ax      # a wrong hyperparameter, with the arit
 bin/aleth check examples/positivity.ax   # two conditions that do not follow, with real inputs
 bin/aleth run examples/attention.ax attend 2 2 '⟨⟨1.0, 0.0⟩, ⟨0.0, 1.0⟩⟩' '⟨⟨1.0, 0.0⟩, ⟨0.0, 1.0⟩⟩' '⟨⟨1.0, 2.0⟩, ⟨3.0, 4.0⟩⟩'
 bin/aleth emit examples/mlp.ax --lang torch     # starter PyTorch code
-python3 -m unittest discover -s tests    # the test suite (135 tests)
+bin/aleth show examples/gradient.ax --format md # every definition as an equation, with what it needs and trusts
+bin/aleth test examples/attention.ax attend     # do the implementations compute the checked equations
+bin/aleth gate examples/gradient.ax --set rate=0.3     # refused: 0.3·4.0 = 1.2, and 1.2 < 1.0 is false
+bin/aleth experiment experiments/linear-regression.json  # gated, tested, run for three seeds, judged by its task
+python3 -m unittest discover -s tests    # the test suite (242 tests)
 ```
 
-`python3 -m aleth …` works too, from this directory.
+`python3 -m aleth …` works too, from this directory. Every command answers with one JSON document:
+`show` puts the document under `text` and `emit` the code under `code`, unless `--output PATH`
+sends it to a file.
 
 <div align="center">
 
@@ -185,7 +191,8 @@ two declarations on one line. Integer division satisfies `a = b·(a / b) + a mod
 ### The standard prelude
 
 Dimensions are inferred from the arguments and never written: `softmax v`, `matmul q k`. A
-definition in the file with the same name replaces a prelude primitive.
+definition in the file with the same name replaces a prelude primitive. The same contracts, with
+what each needs and gives, are generated into [`docs/reference.md`](docs/reference.md).
 
 | Primitive | Contract |
 |---|---|
@@ -234,17 +241,20 @@ under `assumed`.
 
 * **Not that the program is faithful to the paper.** The checker cannot read. It would accept the
   wrong scale factor if it had the right type. Faithfulness is the scientist's review, plus `run`
-  on inputs with a hand-computed answer, plus comparison against a reference implementation.
+  on inputs with a hand-computed answer, plus `aleth test --impl` against the reference
+  implementation the program was transcribed from.
 * **Not exact floating point.** The checker proves the program over the real numbers; the backends
   compute in float64. `W-FLOAT` points at a closed comparison where the two already disagree
-  (`0.1 + 0.2 = 0.3`).
+  (`0.1 + 0.2 = 0.3`). `aleth test` finds where it matters on inputs: `exp` has the contract
+  `r > 0`, and in float64 `exp(−800)` is exactly `0.0`.
 * **Not that the primitives are implemented correctly.** Their contracts are trusted; the
   interpreter runs the same functions the Python backend emits, and tests compare the two.
-* **Nothing about training, speed, memory, or a GPU.** Those are outside the language.
+* **Nothing about training, speed, memory, or a GPU.** Those are outside the language. An
+  experiment can be gated, run on record and judged (below), not proved.
 
 ## Working with an agent
 
-Eight commands, one JSON document each:
+Twelve commands, one JSON document each:
 
 | Command | What it does |
 |---|---|
@@ -254,7 +264,11 @@ Eight commands, one JSON document each:
 | `fill FILE --hole H --with EXPR --expect-hash HASH [--dry-run]` | Propose an expression for a hole |
 | `repair FILE --code C --at L:C --with R --expect-hash HASH` | Apply a repair a diagnostic offered |
 | `run FILE FUNCTION [ARG…]` | Run a program with no errors and no holes |
-| `emit FILE [--lang python\|torch] [--output PATH]` | Code for a program that says `done` |
+| `show FILE… [--format json\|md\|latex] [--prelude] [--output PATH] [--check]` | Every definition as an equation, with what it needs, gives and trusts |
+| `emit FILE [--lang python\|torch] [--output PATH] [--checked]` | Code for a program that says `done`; with `--checked`, code that asserts its own conditions |
+| `test FILE FUNCTION [--cases N] [--input JSON] [--impl PATH[:NAME]]` | Do the implementations compute the checked equations, on inputs the proof allows |
+| `gate FILE [--set NAME=VALUE]… [--config EXPERIMENT]` | Is a configuration allowed by the conditions the program states |
+| `experiment EXPERIMENT [--runs DIR] [--dry-run]` | Gate, test, run each seed on record, read the result against the task's criterion |
 | `fmt FILE [--check]` | Rewrite operator spellings to the canonical symbols |
 
 <div align="center">
@@ -280,7 +294,8 @@ command was refused. Arguments of `run` are written in Aleth's notation (`7`, `0
 `"text"`, `⟨1.0, 2.0⟩`); a negative number written with the ASCII `-` needs `--` in front of the
 arguments.
 
-A typical loop: `check → errors with repairs → repair → goals → calc, or fill → … → done → run, emit`.
+A typical loop: `check → errors with repairs → repair → goals → calc, or fill → … → done → show → test →
+emit`. For an experiment it goes on: `gate → experiment → result`.
 
 ### Diagnostic codes
 
@@ -295,11 +310,14 @@ A typical loop: `check → errors with repairs → repair → goals → calc, or
 | `W-UNREACH` | No input can reach this clause |
 | `W-OVERLAP` | Two clauses have guards that can both hold. The earlier one wins |
 | `W-REDUNDANT` | A conjunct of a guard always holds here |
-| `W-FLOAT` | A comparison holds for the reals and not in float64, which the backends use |
+| `W-FLOAT` | A comparison holds for the reals and not in float64, which the backends use. From `test`: a result condition that failed in float64 or in emulated float32, with the input |
+| `W-RUN` | `test`: an input the signature allows took too long, or the interpreter could not run it. It was skipped |
 | `I-UNCHANGED` | This file was already checked in exactly this form |
 | `E-ANCHOR` `E-FILL` `E-REPAIR` | The command was refused. Nothing was written |
 | `E-PRE` `E-RUN` `E-DEPTH` | `run` refused: an argument violates its condition, or the program is not proved |
-| `E-EMIT` | `emit` refused: the program uses a primitive this backend does not implement |
+| `E-EMIT` | `emit`, `test` or `experiment` refused: the program uses a primitive this backend does not implement, such as a contract the file declared with `prim` |
+| `E-SAMPLE` `E-INPUT` `E-IMPL` | `test` refused: no admissible input could be drawn, a pinned input is not admissible, or the implementation is not there |
+| `E-CONFIG` `E-GATE` `E-TEST` | `gate` or `experiment` refused: the experiment file is incomplete, the kernel refuses the configuration, or an implementation disagreed before anything ran |
 
 Warnings do not prevent `done`.
 
@@ -341,6 +359,147 @@ engineer, not tuned code.
 In the PyTorch backend, pass tensors: the functions take `T`, `D`, … as plain integers and the
 sequences as tensors (`torch.float32` for a literal). The forms stay loops in Python.
 
+Every generated function carries its equation: the definition as written, the line it comes from,
+and what it needs, gives and trusts, as its docstring. With `--checked` it also asserts those
+conditions where they apply, on entry and on return:
+
+```python
+def attend(T, D, q, k, v):
+    """attend T D q k v ≔ matmul (msoftmax (mscale (rsqrt (toRealPos D)) (matmul q (transpose k)))) v
+
+    examples/attention.ax:4
+    needs: T > 0, D > 0
+    gives: Vec T (Vec D ℝ)
+    trusts: matmul, mscale, msoftmax, rsqrt, toRealPos, transpose
+    """
+    assert _holds(lambda _x: (_x > 0), T, 0), '`attend`: argument `T` must satisfy T > 0'
+    assert _conforms(q, (T, D)), '`attend`: argument `q` must be of type Vec T (Vec D ℝ)'
+    # … one line for each parameter
+    _r = _matmul(_msoftmax(_mscale(_rsqrt(_float(D)), _matmul(q, _transpose(k)))), v)
+    assert _conforms(_r, (T, D)), 'the result of `attend` must be of type Vec T (Vec D ℝ)'
+    return _r
+```
+
+The assertions are exact, as the conditions are. One that holds only over the real numbers
+(`sum r = 1`) fails where float arithmetic does, and says so.
+
+## Writing the equations out
+
+A checked `.ax` file is one source, and `aleth show` writes it out again as what a reader wants:
+each definition as an equation, with the conditions it needs, what it gives, and the primitives it
+takes on trust through every definition it calls. JSON for an agent, Markdown to read
+(`--format md`), LaTeX for a paper (`--format latex`, core LaTeX only). With `--output PATH` the
+document itself is written to the file; without it, it is under `text` in the report. The card for
+`step` in `examples/gradient.ax`:
+
+```json
+{"name": "step", "kind": "function",
+ "parameters": [{"name": "n", "type": "ℤ", "condition": "n > 0"}, {"name": "a", "type": "ℝ", "condition": "a > 0"},
+                {"name": "w", "type": "Vec n ℝ", "condition": null}, {"name": "x", "type": "Vec n ℝ", "condition": null},
+                {"name": "t", "type": "ℝ", "condition": null}],
+ "needs": ["n > 0", "a > 0"],
+ "gives": {"name": null, "type": "Vec n ℝ", "condition": null},
+ "equations": [{"text": "step n a w x t ≔ vadd w (vscale (−2.0·a·(dot w x − t)) x)", "at": {"line": 11, "col": 1, "end_line": 11, "end_col": 58}}],
+ "calls": [], "trusts": ["dot", "vadd", "vscale"], "assumed": []}
+```
+
+The `needs` and `trusts` lines are what neither a paper nor a code file states. A contract the file
+declares itself is listed under `assumed`, not `trusts`. A program with holes or errors is written
+out too, with what is not established. [`docs/reference.md`](docs/reference.md) is generated this
+way from the prelude and every example; `ci.sh` fails when it is out of date.
+
+## Testing an implementation
+
+`aleth test` draws inputs at random, checks each against the signature before using it, and
+compares what the implementations compute on it:
+
+| Candidate | What it is | How it is compared |
+|---|---|---|
+| `python` | the code `aleth emit` writes | has to agree exactly: it runs the interpreter's own runtime |
+| `python-checked` | the same with `--checked` | the conditions are asserted on every input and on every result |
+| `torch` | the PyTorch backend | run where PyTorch is installed; `skipped` where it is not |
+| `impl` | `--impl PATH[:NAME]`: an implementation of your own | within `--rtol` and `--atol` |
+| `float32` | the program in emulated single precision, every operation rounded | a probe of the arithmetic, not a backend |
+
+A disagreement comes with the input that breaks it, written in Aleth's notation, ready for
+`aleth run`. An attention with the scaling left out (`def attend(T, D, q, k, v): return v`) gives
+`state: errors`, `impl: disagree`, and:
+
+```
+"counterexample": {"candidate": "impl", "command": "aleth run examples/attention.ax attend -- 2 5 '⟨⟨1.5826…⟩, ⟨…⟩⟩' …",
+                   "arguments": [2, 5, [[1.582647713859684, 1e-06, …], …]], "reference": …, "value": …}
+```
+
+The probe is where "proved over the real numbers" meets the machine. `exp` has the contract
+`r > 0`, and the checker relies on it. `aleth test f.ax f --input '[-800.0]'` on
+`f : ℝ → {r : ℝ | r > 0}` with `f x ≔ exp x` reports, with the input:
+
+```
+W-FLOAT  the result condition of `f` did not hold in float64 on 1 of 1 inputs.
+W-FLOAT  proved over the real numbers, and false in float32: the result of `f` did not satisfy its type on 1 of 1 inputs.
+```
+
+That works in both directions. From a paper: `check`, `show`, `emit`, `test`. From code: an agent
+transcribes the implementation into `.ax` (the `paper-to-program` skill works the same way), `aleth
+test --impl original.py` checks the transcription against the original on random admissible
+inputs, and `aleth show` writes the equations out.
+
+No input is given more than `--seconds-per-case` (default 5), and no more are drawn after
+`--seconds` (default 120): a recursive program can run for longer than anyone wants to wait.
+`--input` (a JSON list of arguments, repeatable) tests an input you care about first.
+
+## Experiments on record
+
+The rule around an experiment is the rule around a program: gates decide, an agent proposes.
+
+| Gate | Question | Decided by |
+|---|---|---|
+| `check` | Is the program `done`? | The kernel |
+| `gate` | Do the configuration's constants satisfy the conditions the program states? | The kernel, on a copy with them substituted |
+| `test` | Do the implementations compute the checked equations? | `aleth test`, on 20 inputs |
+| `run` | Was each seed run by the command, under its budget? | A manifest for each seed |
+| `result` | Do the records meet the criterion? | The criterion in the task file, read before anything runs |
+
+`examples/gradient.ax` is least squares fitted by gradient descent. Its learning rate is a
+constant with the condition a step needs to converge: `rate : {a : ℝ | a > 0 ∧ a·4.0 < 1.0}`.
+`aleth gate examples/gradient.ax --set rate=0.3` is refused by the kernel, with the arithmetic:
+
+```
+E-RESULT  `0.3` must satisfy `0.3 > 0 ∧ 0.3·4.0 < 1.0`, and that does not follow from what is known here.
+          walkthrough: 0.3·4.0 = 1.2      0.3·4.0 < 1.0 = false
+```
+
+`tasks/linear-regression.json` states the goal and the criterion (`heldout_mse` at most 1e-6 on
+three seeds); `experiments/linear-regression.json` states what to run. `aleth experiment
+experiments/linear-regression.json` passes the gates, runs the three seeds in about a fifth of a
+second in total, and writes `report.md`:
+
+```
+**Result: pass.** 3 of 3 seeds met the criterion (`heldout_mse` at most 1e-06).
+
+| seed | status | seconds | heldout_mse | meets |
+|---|---|---|---|---|
+| 1 | ran | 0.04 | 1.93004e-19 | yes |
+| 2 | ran | 0.04 | 4.15234e-23 | yes |
+| 3 | ran | 0.04 | 2.40182e-22 | yes |
+```
+
+A run record (`--runs`, default `.aleth/runs/`) is written once and never rewritten: `program.ax`
+(the program with the configuration's constants in it), `model.py`, `test.json`, `experiment.json`
+(hashes of the program, the model, the task, the script and the three kernel files), then for each
+seed its log, its `metrics.jsonl` and a `manifest.json`, and at the end `result.json` and
+`report.md`. Each number in the report is the last value written for the metric in that seed's
+`metrics.jsonl`. Whatever a command did — failed, hung past its budget, wrote something that is not
+metrics — is recorded as it happened. The command is run without a shell: it is split before the
+placeholders are filled in, so a path with a space in it stays one argument. A kernel file that
+changes while a run is on makes the run `void`. A criterion that asks for more seeds than the
+experiment has is refused before anything is run.
+
+This does not prove that a network trains or generalizes. It makes a claim checkable: the
+criterion is fixed before the run, and nothing is graded by the agent that made it.
+`experiments/torch_train.py` is the training template for the PyTorch backend; it is valid Python,
+and nothing more has been established about it, because PyTorch is not installed here.
+
 ## Limits
 
 * **Real numbers are the real numbers** — see "What `done` does not mean" above.
@@ -376,7 +535,10 @@ python3 -m unittest discover -s tests
 | `tests/test_signs.py` | The sign layer, on random programs checked against exact evaluation |
 | `tests/test_syntax.py` | Notation, precedence, canonical printing, capture-avoiding substitution |
 | `tests/test_kernel.py` | Which conditions are proved, which are reported, and with what counterexamples |
-| `tests/test_emit.py` | The Python backend against the interpreter; the PyTorch backend's shape; the `emit` command |
+| `tests/test_emit.py` | The Python backend against the interpreter; the PyTorch backend's shape; docstrings and the `--checked` build; the `emit` command |
+| `tests/test_show.py` | The equation sheet: needs, trusts and assumptions read from the program; LaTeX that keeps every name and number and uses core LaTeX only |
+| `tests/test_difftest.py` | Emulated float32 against IEEE single precision, operation by operation; sampled inputs that are admissible; a wrong implementation caught with an input that runs again; a proved condition shown failing in float arithmetic; a program no backend can translate, refused |
+| `tests/test_experiment.py` | The gate's arithmetic; an experiment that is refused runs nothing, whether the kernel refuses its configuration, its criterion asks for more seeds than it has, or no backend can translate its program; the run record, with a path that has a space in it; the criterion fixed by the task; what is recorded when a command fails, hangs or lies; a kernel change voiding a run |
 | `tests/test_cli.py` | The whole protocol on real files: repair, fill, refusal, stale hashes, loop memory |
 
 ## Layout
@@ -385,10 +547,12 @@ python3 -m unittest discover -s tests
 AGENTS.md          what an agent reads first: the rules, the trust boundary, how to report
 bin/aleth          launcher
 aleth/             the checker (see the trust boundary above)
-docs/              workflow.md and the infographics (SVG)
+docs/              workflow.md, reference.md (generated), and the infographics (SVG)
 examples/          small programs, several of them deliberately unfinished
+tasks/             a goal and a criterion for each experiment, fixed before any run
+experiments/       what an experiment runs: its configuration, its run script, the PyTorch template
 tests/             the test suite
-.agents/skills/    the paper-to-program skill
+.agents/skills/    the paper-to-program and run-an-experiment skills
 ci.sh              local CI: everything the release requires, no network
 ```
 
@@ -397,8 +561,11 @@ ci.sh              local CI: everything the release requires, no network
 Releases use date versions (`v2026.12.25`, `v2026.12.25-2` for a same-day follow-up). Before
 tagging, run `./ci.sh`. It compiles every module, runs the whole test suite, verifies every example
 is in canonical notation, checks each example's expected report state, emits every finished program
-for both backends, confirms that the emitted Python gives the same answers as the interpreter, and
-prints the CLI version. No network, no third-party tools; anything not green blocks the release.
+for both backends, confirms that the emitted Python gives the same answers as the interpreter,
+fails if the generated reference is out of date, runs the differential test on every finished
+example (and checks that a wrong implementation is caught), takes the example experiment through
+its gates and expects it to pass while a one-epoch variant fails, and prints the CLI version. No
+network, no third-party tools; anything not green blocks the release.
 
 ## License
 
@@ -407,4 +574,6 @@ prints the CLI version. No network, no third-party tools; anything not green blo
 ## Not built yet
 
 A Rust port, user-defined data types, lambdas, loops, randomness and input/output, differentiation
-and optimizers, execution on a GPU, and a PyTorch backend that has been run.
+and optimizers, execution on a GPU, a PyTorch backend that has been run, and a PyTorch training
+template that has been run. The harness records and judges experiments; it does not run agents, and
+it does not score them.

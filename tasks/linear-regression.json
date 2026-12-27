@@ -1,0 +1,7 @@
+{
+  "name": "linear-regression",
+  "goal": "Fit y = 2x from 12 exact points by gradient descent, one step on each observation in each of five epochs, so that the mean squared error over 200 held-out points is at most 1e-6.",
+  "program": "examples/gradient.ax",
+  "function": "train",
+  "criterion": {"metric": "heldout_mse", "at_most": 0.000001, "seeds": 3}
+}

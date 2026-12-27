@@ -1,0 +1,11 @@
+{
+  "name": "linear-regression",
+  "task": "tasks/linear-regression.json",
+  "program": "examples/gradient.ax",
+  "function": "train",
+  "backend": "python",
+  "gate": {"constants": {"rate": 0.1}},
+  "seeds": [1, 2, 3],
+  "budget": {"seconds_per_seed": 60},
+  "command": "{python} experiments/linear_regression.py --model {model} --seed {seed} --out {out}"
+}

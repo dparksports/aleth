@@ -18,6 +18,7 @@ DEPTH_LIMIT = 2000
 
 _R: Dict[str, object] = {}
 exec(compile(Em.RUNTIME, '<aleth runtime>', 'exec'), _R)
+RUNTIME: Dict[str, object] = _R           # what each name of the runtime is bound to
 
 # What each primitive computes, for `run`: the Python backend's own functions.
 PRIMS: Dict[str, object] = {

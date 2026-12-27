@@ -28,6 +28,7 @@ check_state() {
     fi
 }
 check_state examples/sign.ax   done
+check_state examples/gradient.ax done
 check_state examples/clamp.ax  done
 check_state examples/fact.ax   done
 check_state examples/halve.ax  done
@@ -52,7 +53,7 @@ say "code generation"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 for f in examples/sign.ax examples/clamp.ax examples/fact.ax examples/halve.ax examples/ack.ax \
-         examples/hyper.ax examples/mlp.ax examples/attention.ax examples/rmsnorm.ax; do
+         examples/hyper.ax examples/mlp.ax examples/attention.ax examples/rmsnorm.ax examples/gradient.ax; do
     for lang in python torch; do
         out="$work/$(basename "$f" .ax)_$lang.py"
         python3 -m aleth emit "$f" --lang "$lang" --output "$out" >/dev/null || { echo "EMIT FAILED: $f ($lang)"; exit 1; }
@@ -94,6 +95,57 @@ echo "the emitted code agrees with the interpreter"
 assumed=$(python3 -m aleth check --no-memory examples/rmsnorm.ax | python3 -c 'import json,sys; print(json.load(sys.stdin).get("assumed"))')
 [ "$assumed" = "['sum']" ] || { echo "rmsnorm.ax should report what it assumes (got: $assumed)"; exit 1; }
 echo "a contract the file adds is reported as assumed"
+
+say "equations"
+# `aleth show` writes every definition as an equation, with what it needs, gives and trusts.  The
+# reference document is generated from the programs, and has to be what they would generate now.
+python3 -m aleth show --prelude examples/*.ax --format md --output docs/reference.md --check >/dev/null \
+    || { echo "STALE: docs/reference.md.  Run: aleth show --prelude examples/*.ax --format md --output docs/reference.md"; exit 1; }
+python3 -m aleth show examples/attention.ax examples/gradient.ax --format latex > "$work/reference.tex"
+grep -q 'begin{align\*}' "$work/reference.tex" || { echo "no equations in the LaTeX"; exit 1; }
+echo "every definition is written out as an equation; docs/reference.md is current"
+
+say "differential test"
+# Each implementation is compared with the reference on inputs drawn at random and checked
+# against the signature first.  They have to agree.
+for spec in "sign.ax sign" "clamp.ax clamp" "fact.ax fact" "mlp.ax mlp" "attention.ax attend" "rmsnorm.ax rmsnorm" "gradient.ax train"; do
+    python3 -m aleth test "examples/${spec% *}" "${spec#* }" --cases 40 > "$work/test.json" \
+        || { echo "DISAGREEMENT: $spec"; python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("counterexample"))' "$work/test.json"; exit 1; }
+done
+echo "the implementations agree with the reference on inputs the proof allows"
+# An implementation with a mistake in it is caught, with an input that can be run again.
+printf 'def attend(T, D, q, k, v):\n    return v\n' > "$work/wrong.py"
+python3 -m aleth test examples/attention.ax attend --impl "$work/wrong.py" --cases 40 > "$work/wrong.json" \
+    && { echo "a wrong implementation was not caught"; exit 1; }
+python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); sys.exit(0 if r["state"] == "errors" and r["counterexample"] else 1)' "$work/wrong.json" \
+    || { echo "the disagreement was not reported with an input"; exit 1; }
+# What the kernel proves over the real numbers, and what a machine does.  `exp` has the contract
+# `r > 0`; in float64, exp(-800) is exactly 0.  The test has to say so.
+printf 'f : ℝ → {r : ℝ | r > 0}\nf x ≔ exp x\n' > "$work/exp.ax"
+python3 -m aleth test "$work/exp.ax" f --cases 0 --input '[-800.0]' > "$work/exp.json"
+python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); sys.exit(0 if r["state"] == "done" and [w["code"] for w in r["warnings"]] == ["W-FLOAT", "W-FLOAT"] else 1)' "$work/exp.json" \
+    || { echo "a proved condition that fails in float arithmetic was not reported"; exit 1; }
+echo "a wrong implementation is caught with the input that breaks it; float arithmetic is probed"
+
+say "experiment harness"
+# A configuration goes through the kernel first.
+python3 -m aleth gate examples/gradient.ax --set rate=0.3 > "$work/gate.json" \
+    && { echo "the gate accepted a learning rate that diverges"; exit 1; }
+python3 -m aleth experiment experiments/linear-regression.json --runs "$work/runs" > "$work/experiment.json" \
+    || { echo "EXPERIMENT FAILED"; cat "$work/experiment.json"; exit 1; }
+python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); sys.exit(0 if r["state"] == "pass" and r["met"] == r["needed"] == 3 else 1)' "$work/experiment.json" \
+    || { echo "the experiment did not pass as its task says it should"; exit 1; }
+# One epoch does not learn enough.  The criterion is the task's, so the run is recorded as a failure.
+python3 - "$work" <<'PY'
+import json, sys
+config = json.load(open('experiments/linear-regression.json', encoding='utf-8'))
+config['command'] += ' --epochs 1'
+json.dump(config, open(sys.argv[1] + '/one-epoch.json', 'w', encoding='utf-8'))
+PY
+python3 -m aleth experiment "$work/one-epoch.json" --runs "$work/runs" > "$work/one-epoch.json.out" \
+    && { echo "one epoch passed a criterion it should fail"; exit 1; }
+python3 -m aleth experiment experiments/linear-regression.json --runs "$work/runs" --dry-run > "$work/dry.json"
+echo "an experiment is gated, tested, run on record, and judged by the criterion its task fixed"
 
 say "cli"
 python3 -m aleth --version

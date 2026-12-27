@@ -1,0 +1,22 @@
+-- Least squares, fitted by gradient descent.
+-- For one observation (x, t) the squared error is L(w) = (w·x − t)².  Its gradient with respect
+-- to the weights is 2·(w·x − t)·x, so one step of size α moves the weights by
+--   w ↦ w − α·2·(w·x − t)·x,
+-- and `train` takes any number of such steps from a starting point.
+
+loss : (n : ℤ | n > 0) → Vec n ℝ → Vec n ℝ → ℝ → ℝ
+loss n w x t ≔ (dot w x − t)·(dot w x − t)
+
+step : (n : ℤ | n > 0) → {a : ℝ | a > 0} → Vec n ℝ → Vec n ℝ → ℝ → Vec n ℝ
+step n a w x t ≔ vadd w (vscale (−2.0·a·(dot w x − t)) x)
+
+train : (k : ℤ | k ≥ 0) → (n : ℤ | n > 0) → {a : ℝ | a > 0} → Vec n ℝ → Vec n ℝ → ℝ → Vec n ℝ
+train k n a w x t | k = 0 ≔ w
+train k n a w x t | k > 0 ≔ step n a (train (k − 1) n a w x t) x t
+  decreasing k
+
+-- The learning rate, with the condition a step needs to converge.  On one observation a step
+-- multiplies the error by (1 − 2·a·x²); for |x| ≤ 2 that stays below 1 in size only if 4·a < 1.
+-- An experiment sets it with `aleth gate`, and the checker refuses a rate that would diverge.
+rate : {a : ℝ | a > 0 ∧ a·4.0 < 1.0}
+rate ≔ 0.1

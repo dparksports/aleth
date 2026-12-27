@@ -23,6 +23,10 @@ bin/aleth check examples/shapes.ax      # a shape error, naming the length that 
 bin/aleth check examples/numbers.ax     # a wrong hyperparameter, with the arithmetic shown
 bin/aleth run examples/attention.ax attend 2 2 '⟨⟨1.0, 0.0⟩, ⟨0.0, 1.0⟩⟩' '⟨⟨1.0, 0.0⟩, ⟨0.0, 1.0⟩⟩' '⟨⟨1.0, 2.0⟩, ⟨3.0, 4.0⟩⟩'
 bin/aleth emit examples/mlp.ax --lang torch     # starter PyTorch code
+bin/aleth show examples/gradient.ax --format md # every definition as an equation, with what it needs and trusts
+bin/aleth test examples/attention.ax attend     # do the implementations compute the checked equations
+bin/aleth gate examples/gradient.ax --set rate=0.3        # refused by the kernel, with the arithmetic
+bin/aleth experiment experiments/linear-regression.json   # gated, tested, run on record, judged by its task
 python3 -m unittest discover -s tests   # the suite
 ./ci.sh                                 # everything a release needs
 ```
@@ -42,9 +46,15 @@ does not.
 | `aleth/eval.py` | Interpreter | Allowed to be wrong. |
 | `aleth/emit.py` | Code generation to Python and PyTorch, and the Python runtime the interpreter uses | Allowed to be wrong. |
 | `aleth/cli.py` | The command-line protocol | Allowed to be wrong. |
+| `aleth/show.py` | The equation sheet (`aleth show`): each definition as an equation with what it needs, gives and trusts. The docstrings and the `--checked` assertions in generated code are built from the same cards | Allowed to be wrong: it displays what the kernel accepted. |
+| `aleth/difftest.py` | `aleth test`: admissible inputs drawn at random, every implementation compared, float32 emulated | Allowed to be wrong: it can miss a bug, and says nothing about inputs it did not draw. |
+| `aleth/experiment.py` | `aleth gate` and `aleth experiment`: the gates, the run records under `.aleth/runs`, the result | Allowed to be wrong. It records what happened and measures it against the task; it proves nothing. |
 | `examples/*.ax` | Small programs; several are deliberately unfinished | Each has an expected state in `ci.sh`. |
+| `tasks/*.json` | A goal and a criterion for an experiment, fixed before any run | Never change a criterion after a run. Write a new task and say why. |
+| `experiments/` | An experiment's configuration (JSON), its run script, and the PyTorch training template | Paths are relative to the repository root. `torch_train.py` has never been run: PyTorch is not installed here. |
 | `tests/` | The suite | Add a test with every change. |
-| `docs/` | `workflow.md` (how scientists and agents work together) and the infographics | Keep in step with the code. The `*.svg` files are the sources; `README.md` embeds the `*.png` renders of them (GitHub does not proxy SVG on a private repository). After editing an SVG, re-render its PNG, for example with the Brave app headless: `"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --window-size=W,H --screenshot=docs/f.png file:///…/docs/f.svg` (W,H from the svg tag; nothing may be installed to do this). |
+| `.agents/skills/` | `paper-to-program` and `run-an-experiment`: how an agent works through the protocol | Keep in step with the commands. |
+| `docs/` | `workflow.md` (how scientists and agents work together), the infographics, and `reference.md` (every example's equations) | Keep in step with the code. `reference.md` is generated, not edited: `bin/aleth show --prelude examples/*.ax --format md --output docs/reference.md`; `ci.sh` fails when it is stale. The `*.svg` files are the sources; `README.md` embeds the `*.png` renders of them. After editing an SVG, re-render its PNG, for example with the Brave app headless: `"/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=2 --window-size=W,H --screenshot=docs/f.png file:///…/docs/f.svg` (W,H from the svg tag; nothing may be installed to do this). GitHub serves a README's images from `raw.githubusercontent.com`, which can answer `503 Backend.max_conn reached` to some requests and not others (seen 2026-12-25: 9 of 40): when a figure is missing on GitHub, open its `/raw/` URL directly before suspecting the README. |
 | `README.md` | The language, the guarantees, the limits | Same. |
 
 ## The trust boundary is the design
@@ -80,10 +90,42 @@ are involved, `walkthrough` (each false comparison with the values of its sides)
 Use the protocol, not raw edits, so that every change is anchored and re-checked:
 
 ```
-check → read state → repair (the printed `apply` command) / fill / calc → check → … → done → run → emit
+check → read state → repair (the printed `apply` command) / fill / calc → check → … → done
+      → show → test → emit → run
 ```
 
+`done` is not the end of the work:
+
+* `show` writes every definition out as an equation, beside what it needs, gives and trusts, so
+  that a reader can compare it with the paper. When a card is not the paper's equation, the program
+  or the reading of the paper is wrong: find out which before going on.
+* `test` compares the implementations on admissible inputs drawn at random. A disagreement is a bug
+  in an implementation, reported with the input that found it. `W-FLOAT` is a condition that holds
+  over the real numbers and failed in float arithmetic: a fact for the scientist, to be reported,
+  not tuned away in silence. A clean run says nothing about the inputs that were not drawn.
+* `emit --checked` writes code that names the equation it came from and asserts its contract. An
+  implementation of the scientist's own goes in with `test --impl` and is held to the program.
+* `run` is a look at one input. It proves nothing.
+
 For turning a paper into a program, use the `paper-to-program` skill in `.agents/skills/`.
+
+## Working on an experiment (as the agent in the loop)
+
+```
+write the task, with its criterion → write the experiment → experiment --dry-run (check, gate, test)
+      → experiment → read result.json and report.md → report back
+```
+
+The `run-an-experiment` skill in `.agents/skills/` has the steps, and `docs/workflow.md` the roles
+and the worked example. `aleth gate` shows what a configuration does to a program before any
+experiment exists. The rules:
+
+* The gates are the kernel's. A configuration the gate refuses is refused: change the configuration,
+  or show that the condition in the program is wrong. Never edit a kernel file, a task's criterion
+  or a run record to get past a gate.
+* A run that fails its criterion is a result. Report it with its numbers. Other seeds, a longer
+  budget or another command make a new experiment: say what changed and why.
+* Read a run's outcome from its `result.json`, never from your own account of what was meant.
 
 ## When you report
 
@@ -91,3 +133,8 @@ Say what was proved and what was not. In particular: a `done` report proves the 
 real numbers with each primitive's contract assumed; the backends compute in float64; the PyTorch
 backend is only checked for valid Python here, because PyTorch is not installed. Say when a test
 failed, when a step was skipped, and what you could not verify.
+
+For a `test`: how many inputs were drawn, every disagreement with its input, every `W-FLOAT` and
+`W-RUN`. For an experiment: the run directory, whether its records met the task's criterion and on
+how many seeds, and `void` when a kernel file changed during the run. Say when PyTorch code was
+read and never run.

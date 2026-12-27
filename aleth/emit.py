@@ -10,6 +10,11 @@ tensor and each primitive to its library call; the forms (`map`, `fold`, …) st
 
 The Python backend is checked against the interpreter by differential tests (tests/test_emit.py).
 The PyTorch backend is checked only for being valid Python: PyTorch is not installed here.
+
+Every function carries its equation: the definition as written, where it is in the program, and
+what it needs, gives and trusts (the same card `aleth show` prints).  With `--checked` the code
+also asserts those conditions where they apply, on entry and on return, so that an experiment
+which feeds the code an input the proof excluded fails loudly instead of quietly.
 """
 import keyword
 import re
@@ -17,6 +22,7 @@ from typing import Dict, List, Optional, Tuple
 
 from aleth import VERSION
 from aleth import kernel as K
+from aleth import show as Sh
 from aleth import syntax as Sx
 
 LANGS = ('python', 'torch')
@@ -37,6 +43,7 @@ import math
 
 _sum, _min, _max, _abs, _float, _len, _zip, _range, _list, _floor = (
     sum, min, max, abs, float, len, zip, range, list, math.floor)
+_all, _bool, _isinstance = all, bool, isinstance
 '''
 
 RUNTIME_HELPERS = '''\
@@ -138,10 +145,26 @@ def _fold(f, e, v):
 
 def _tabulate(f, n):
     return [f(i) for i in _range(n)]
+
+
+def _conforms(value, shape):
+    """True when `value` is a nested list with exactly the lengths in `shape`."""
+    if not shape:
+        return not _isinstance(value, list)
+    return (_isinstance(value, list) and _len(value) == shape[0]
+            and _all(_conforms(x, shape[1:]) for x in value))
+
+
+def _holds(pred, value, depth):
+    """True when `pred` holds for each part of `value` that is `depth` levels down: 0 for the
+    value itself, 1 for each element of a sequence, 2 for each element of each row."""
+    if not depth:
+        return _bool(pred(value))
+    return _isinstance(value, list) and _all(_holds(pred, x, depth - 1) for x in value)
 '''
 RUNTIME = RUNTIME_HEADER + '\n\n' + RUNTIME_HELPERS                 # what the interpreter runs
 
-TORCH_HEADER = 'import math\nimport torch\n\n_len, _range, _float = len, range, float\n'
+TORCH_HEADER = 'import math\nimport torch\n\n_len, _range, _float = len, range, float\n_all, _bool, _isinstance, _tuple = all, bool, isinstance, tuple\n'
 
 TORCH_HELPERS = '''\
 class _NoMatch(AssertionError):
@@ -230,6 +253,16 @@ def _fold(f, e, v):
 
 def _tabulate(f, n):
     return torch.stack([f(i) for i in _range(n)])
+
+
+def _conforms(value, shape):
+    """True when a tensor has exactly the lengths in `shape`."""
+    return _tuple(value.shape) == _tuple(shape)
+
+
+def _holds(pred, value, depth):
+    """True when `pred` holds for every element of `value`.  `depth` is for nested lists in the Python backend."""
+    return _bool(torch.all(pred(value)))
 '''
 
 # How each primitive is written as a callable, `{}` for its arguments.  The same text serves for a
@@ -279,7 +312,7 @@ def reserved() -> set:
     for header, helpers in RUNTIMES.values():
         names |= set(re.findall(r'\b(_\w+)\b', header))
         names |= {name for name, _ in helper_blocks(helpers)}
-    return names | {'math', 'torch'}
+    return names | {'math', 'torch', '_r'}
 
 
 def needed(helpers: str, code: str) -> List[str]:
@@ -311,13 +344,18 @@ def implemented(report: K.Report, lang: str) -> None:
 
 
 class Emitter:
-    def __init__(self, report: K.Report, lang: str, source: Optional[str]) -> None:
+    def __init__(self, report: K.Report, lang: str, source: Optional[str], text: Optional[str] = None,
+                 checked: bool = False, digest: Optional[str] = None) -> None:
         self.report, self.lang, self.source = report, lang, source
+        self.text, self.checked, self.digest = text, checked, digest
         self.torch = lang == 'torch'
         self.prims = TORCH_PRIMS if self.torch else PYTHON_PRIMS
         self.forms = FORMS[lang]
         self.used = reserved()
         self.names: Dict[str, str] = {}
+        self.freshes = 0
+        self.cards: Dict[str, dict] = {}
+        self.lines = text.split('\n') if text is not None else None
         self.logic = K.Logic({}, set(), set(), {}, report.sigs)   # only for `sort_of`
 
     def name(self, n: str) -> str:
@@ -335,6 +373,81 @@ class Emitter:
 
     def sort(self, e: Sx.Expr) -> Optional[Sx.Type]:
         return K.base(e.ty) if getattr(e, 'ty', None) is not None else K.Logic._b(self.logic.sort_of(e))
+
+    def card(self, name: str) -> dict:
+        """What `aleth show` says about a definition (computed once)."""
+        if name not in self.cards:
+            self.cards[name] = Sh.card(self.report, name, self.lines)
+        return self.cards[name]
+
+    def fresh(self) -> str:
+        """A name for the element a condition is stated about, distinct from every other."""
+        self.freshes += 1
+        return self.name('_x' if self.freshes == 1 else '_x%d' % self.freshes)     # reserved by `name`
+
+    def conditions(self, tau: Sx.Type, var: str, what: str, indent: str) -> List[str]:
+        """Statements that fail loudly when `var` is not of type `tau`: its shape, then every
+        condition written on it or on its elements.  `what` names the value in the message."""
+        shape: List[str] = []
+        stated: List[Tuple[int, str, str]] = []
+        t, depth = tau, 0
+        while True:
+            if isinstance(t, Sx.TyRefine):
+                x = self.fresh()
+                pred = Sx.subst(t.pred, t.name, Sx.Var(x, Sx.ZERO_SPAN), set())
+                stated.append((depth, 'lambda %s: %s' % (x, self.ex(pred)), Sx.show(t.pred)))
+                t = t.base
+            elif isinstance(t, Sx.TyVec):
+                shape.append(self.ex(t.n))
+                depth += 1
+                t = t.elem
+            else:
+                break
+        out: List[str] = []
+        if shape:
+            out.append("%sassert _conforms(%s, (%s)), '%s must be of type %s'" % (
+                indent, var, ', '.join(shape) + (',' if len(shape) == 1 else ''), what, Sx.show_type(tau)))
+        for at, pred, text in stated:
+            out.append("%sassert _holds(%s, %s, %d), '%s must satisfy %s'" % (indent, pred, var, at, what, text))
+        return out
+
+    def docstring(self, name: str) -> List[str]:
+        """The definition's equation, its comment, where it is, and what it needs, gives and trusts."""
+        c = self.card(name)
+        lines = [e['text'] for e in c['equations']] or (['prim %s : %s' % (name, c['contract'])] if c['contract'] else [])
+        facts: List[str] = []
+        if self.source:
+            facts.append('%s:%d' % (self.source, c['at']['line']))
+        if c['needs']:
+            facts.append('needs: ' + ', '.join(c['needs']))
+        if c['gives']['type'] is not None:
+            facts.append('gives: ' + c['gives']['type'] + ('' if c['gives']['condition'] is None
+                                                           else ', where ' + c['gives']['condition']))
+        if c['trusts']:
+            facts.append('trusts: ' + ', '.join(c['trusts']))
+        if c['assumed']:
+            facts.append('trusted here (declared in this file): ' + ', '.join(c['assumed']))
+        if c['comment']:
+            lines += [''] + c['comment'].split('\n')
+        if facts:
+            lines += [''] + facts
+        return self.quoted(lines, '    ')
+
+    @staticmethod
+    def quoted(lines: List[str], indent: str) -> List[str]:
+        """`lines` as one string literal: a docstring when nothing in them needs escaping."""
+        body = '\n'.join(lines)
+        if '"' not in body and '\\' not in body:
+            if '\n' not in body:
+                return [indent + '"""' + body + '"""']
+            parts = body.split('\n')
+            return [indent + '"""' + parts[0]] + [indent + part if part else '' for part in parts[1:]] + [indent + '"""']
+        # One string in parentheses, a literal a line: each escaped, the line ends kept.
+        if len(lines) == 1:
+            return [indent + '(' + repr(lines[0] + '\n') + ')']
+        return ([indent + '(' + repr(lines[0] + '\n')]
+                + [indent + ' ' + repr(line + '\n') for line in lines[1:-1]]
+                + [indent + ' ' + repr(lines[-1] + '\n') + ')'])
 
     def ex(self, e: Sx.Expr) -> str:
         """One expression as Python, parenthesised wherever it is compound."""
@@ -397,18 +510,27 @@ class Emitter:
             return '%s(%s)' % (self.name(name), ', '.join(args))
         raise EmitError('E-EMIT', 'cannot translate `%s`' % Sx.show(e))
 
-    def clause(self, cl: Sx.Clause) -> List[str]:
-        if cl.guard is None:
-            return ['    return %s' % self.ex(cl.body)]
-        return ['    if %s:' % self.ex(cl.guard), '        return %s' % self.ex(cl.body)]
+    def clause(self, cl: Sx.Clause, result: Optional[Sx.Type] = None) -> List[str]:
+        """The statements of one clause.  With `result`, the value is checked against the type
+        the definition promises before it is returned."""
+        inner = '    ' if cl.guard is None else '        '
+        out = [] if cl.guard is None else ['    if %s:' % self.ex(cl.guard)]
+        value = self.ex(cl.body)
+        if result is None:
+            return out + [inner + 'return %s' % value]
+        out.append(inner + '_r = %s' % value)
+        out += self.conditions(result, '_r', 'the result of `%s`' % cl.name, inner)
+        return out + [inner + 'return _r']
 
     def program(self) -> str:
         if self.source:
-            head = '# Generated by aleth %s from %s (%s backend). Real numbers are float64 here; the checker ' \
-                   'proved the program over the real numbers.' % (VERSION, self.source, self.lang)
+            head = '# Generated by aleth %s from %s (%s backend%s). Real numbers are float64 here; the checker ' \
+                   'proved the program over the real numbers.' % (
+                       VERSION, self.source, self.lang, '; program ' + self.digest if self.digest else '')
         else:
             head = '# Generated by aleth %s (%s backend).' % (VERSION, self.lang)
-        out: List[str] = []
+        out: List[str] = []          # everything written
+        code: List[str] = []         # the statements alone: a docstring may name a helper that is never called
         decls = [d for d in self.report.decls if not (isinstance(d, Sx.Prim) and d.name in K.PRELUDE_NAMES)]
         i = 0
         while i < len(decls):
@@ -423,27 +545,48 @@ class Emitter:
                 i += 1
             while i < len(decls) and isinstance(decls[i], Sx.Measure):
                 i += 1
+            params, result = K.flatten(self.report.sigs[d.name]) if d.name in self.report.sigs else ([], None)
             if d.name in self.report.consts:
-                out += ['%s = %s' % (self.name(d.name), self.ex(group[0].body)), '']
+                line = '%s = %s' % (self.name(d.name), self.ex(group[0].body))
+                c = self.card(d.name)
+                where = '%s, line %d' % (self.source, c['at']['line']) if self.source else 'line %d' % c['at']['line']
+                out += ['# %s (%s)' % (c['equations'][0]['text'] if c['equations'] else d.name, where)]
+                out.append(line)
+                code.append(line)
+                if self.checked and result is not None:
+                    checks = self.conditions(result, self.name(d.name), 'the constant `%s`' % d.name, '')
+                    out += checks
+                    code += checks
+                out.append('')
                 continue
             f = self.name(d.name)
             out.append('def %s(%s):' % (f, ', '.join(self.name(p) for p in group[0].params)))
+            code.append(out[-1])
+            out += self.docstring(d.name)
+            stmts: List[str] = []
+            if self.checked:
+                for (pname, tau), py in zip(params, group[0].params):
+                    stmts += self.conditions(tau, self.name(py), '`%s`: argument `%s`' % (d.name, py), '    ')
             for cl in group[:-1]:
-                out += self.clause(cl)
+                stmts += self.clause(cl, result if self.checked else None)
             if group[-1].guard is None:
-                out += self.clause(group[-1])
+                stmts += self.clause(group[-1], result if self.checked else None)
             else:
                 # every input matches some clause (proved), so this line cannot be reached
-                out += self.clause(group[-1]) + ["    raise _nomatch('%s')" % f]
+                stmts += self.clause(group[-1], result if self.checked else None) + ["    raise _nomatch('%s')" % f]
+            out += stmts
+            code += stmts
             out += ['', '']
         header, helpers = RUNTIMES[self.lang]
         body = '\n'.join(out).rstrip('\n') + '\n'
-        return head + '\n' + header.rstrip('\n') + '\n\n\n' + '\n\n\n'.join(needed(helpers, body)) + '\n\n\n' + body
+        return head + '\n' + header.rstrip('\n') + '\n\n\n' + '\n\n\n'.join(needed(helpers, '\n'.join(code))) + '\n\n\n' + body
 
 
-def emit(report: K.Report, lang: str = 'python', source: Optional[str] = None) -> str:
-    """Python (or PyTorch) code for a program the kernel has accepted."""
+def emit(report: K.Report, lang: str = 'python', source: Optional[str] = None, text: Optional[str] = None,
+         checked: bool = False, digest: Optional[str] = None) -> str:
+    """Python (or PyTorch) code for a program the kernel has accepted.  `text` is the program as
+    written, for the comments above the definitions; `checked` adds the assertions."""
     if lang not in LANGS:
         raise EmitError('E-EMIT', 'unknown backend `%s`; the backends are %s and %s' % (lang, LANGS[0], LANGS[1]))
     implemented(report, lang)
-    return Emitter(report, lang, source).program()
+    return Emitter(report, lang, source, text, checked, digest).program()

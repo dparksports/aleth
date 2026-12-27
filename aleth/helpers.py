@@ -334,19 +334,20 @@ def run_file(path: str, name: str, args: List[str]) -> dict:
 # ------------------------------------------------------------------ code generation
 
 
-def emit_file(path: str, lang: str, output: Optional[str]) -> dict:
+def emit_file(path: str, lang: str, output: Optional[str], checked: bool = False) -> dict:
     """Python or PyTorch code for a program the kernel has accepted.  Anything else is refused, with
-    the report that says why: code is generated only from a program with no errors and no holes."""
+    the report that says why: code is generated only from a program with no errors and no holes.
+    With `checked`, the code also asserts the conditions of every definition it reaches."""
     src = read(path)
     report = K.check_source(src)
-    out: dict = {'file': path, 'hash': digest(src), 'lang': lang}
+    out: dict = {'file': path, 'hash': digest(src), 'lang': lang, 'checked': checked}
     if report.state != 'done':
         out.update(report.to_dict(path, digest(src)))
         out['emitted'] = False
         out['message'] = 'nothing is emitted: a program is translated only once its report says `done`.'
         return out
     try:
-        code = Em.emit(report, lang, source=path)
+        code = Em.emit(report, lang, source=path, text=src, checked=checked, digest=digest(src))
     except Em.EmitError as err:
         raise Refused(err.code, err.message)
     if output is None:
