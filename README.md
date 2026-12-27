@@ -22,7 +22,7 @@ involved.
 
 <div align="center">
 
-![Aleth notation at a glance](https://raw.githubusercontent.com/dparksports/aleth/main/docs/notation.png)
+![Aleth notation at a glance](https://cdn.jsdelivr.net/gh/dparksports/aleth@main/docs/notation.png)
 
 </div>
 
@@ -41,7 +41,7 @@ arithmetic and a concrete input:
 
 <div align="center">
 
-![What an Aleth report looks like](https://raw.githubusercontent.com/dparksports/aleth/main/docs/conditions.png)
+![What an Aleth report looks like](https://cdn.jsdelivr.net/gh/dparksports/aleth@main/docs/conditions.png)
 
 </div>
 
@@ -57,7 +57,7 @@ workflow is in [docs/workflow.md](docs/workflow.md).
 
 <div align="center">
 
-![From a paper to a program: the scientist, the agent and the checker](https://raw.githubusercontent.com/dparksports/aleth/main/docs/paper-to-program.png)
+![From a paper to a program: the scientist, the agent and the checker](https://cdn.jsdelivr.net/gh/dparksports/aleth@main/docs/paper-to-program.png)
 
 </div>
 
@@ -152,7 +152,7 @@ sends it to a file.
 
 <div align="center">
 
-![The agent loop: check, repair, fill, done, run](https://raw.githubusercontent.com/dparksports/aleth/main/docs/agent-loop.png)
+![The agent loop: check, repair, fill, done, run](https://cdn.jsdelivr.net/gh/dparksports/aleth@main/docs/agent-loop.png)
 
 </div>
 
@@ -273,7 +273,7 @@ Twelve commands, one JSON document each:
 
 <div align="center">
 
-![Trust boundary: the kernel decides, everything else proposes](https://raw.githubusercontent.com/dparksports/aleth/main/docs/trust-boundary.png)
+![Trust boundary: the kernel decides, everything else proposes](https://cdn.jsdelivr.net/gh/dparksports/aleth@main/docs/trust-boundary.png)
 
 </div>
 
@@ -575,7 +575,7 @@ network, no third-party tools; anything not green blocks the release.
 
 <div align="center">
 
-<p><a href="https://github.com/dparksports/aleth"><img src="https://raw.githubusercontent.com/dparksports/aleth/main/docs/notation.svg" alt="Aleth notation" height="36" align="center"></a> <b>Aleth</b> — a language written in mathematical notation, for the conditions ML research takes for granted.</p>
+<p><a href="https://github.com/dparksports/aleth"><img src="https://cdn.jsdelivr.net/gh/dparksports/aleth@main/docs/notation.svg" alt="Aleth notation" height="36" align="center"></a> <b>Aleth</b> — a language written in mathematical notation, for the conditions ML research takes for granted.</p>
 
 <p>
   <a href="#quick-start">Quick start</a> ·
