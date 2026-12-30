@@ -611,3 +611,9 @@ A Rust port, user-defined data types, lambdas, loops, randomness and input/outpu
 and optimizers, execution on a GPU, a PyTorch backend that has been run, and a PyTorch training
 template that has been run. The harness records and judges experiments; it does not run agents, and
 it does not score them.
+
+---
+
+Copyright © 2026 Dan Park.
+Released under the [Apache License 2.0](LICENSE).
+Made with ❤️ in California.
